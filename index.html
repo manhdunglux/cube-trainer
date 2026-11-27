@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cube Trainer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d1f24">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cube Trainer">
+<style>
+/* VOICE: practical cube-training tool, calm and exact
+   IDEA: a cuber's desk — case cards, a stackmat-style timer, a cube in hand
+   PICTURE: 4 home tiles drawn as cube faces; 3D cube with hands on the notation page
+   COLOUR and TYPE: warm paper, ink, one blue accent; system sans + mono for moves; 7-segment digits for the timer
+   LAYOUT: home grid -> drill-down pages with breadcrumb; timer is a full-screen app */
+:root{color-scheme:light;--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d1f24;--muted:#6b6f78;--line:#e2ddd2;--accent:#1f5eff;--soft:#e6edff;--good:#1c8c4e;--warn:#c77700;--bad:#c0392b;
+ --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace}
+:root[data-theme=dark],:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:var(--ink)}
+button{cursor:pointer}
+header{position:sticky;top:0;z-index:20;background:rgba(244,241,234,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+.top{display:flex;align-items:center;gap:12px;padding:10px 0;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;border:0;background:none;padding:0;color:var(--ink)}
+.logo svg{width:24px;height:24px}
+.crumbs{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted);flex-wrap:wrap}
+.crumbs button{border:0;background:none;padding:2px 4px;color:var(--accent);font-weight:600}
+.crumbs b{color:var(--ink)}
+.meta{margin-left:auto;font-size:12.5px;color:var(--muted)}
+main{padding:18px 0 60px}
+.note{font-size:13.5px;color:var(--muted);margin:0 0 12px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:6px 0 4px;letter-spacing:-.5px}
+h2{margin:0 0 8px;font-size:20px;letter-spacing:-.3px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+/* home */
+.home{max-width:860px;margin:0 auto}
+.streakbar{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 10px 8px 16px;margin:6px auto 22px;width:max-content;max-width:100%;cursor:pointer}
+.streakbar .n{font-weight:800;font-size:18px;color:var(--warn)}
+.dots{display:flex;gap:5px}.dots i{width:12px;height:12px;border-radius:50%;background:#e7e3da;display:block}.dots i.on{background:var(--good)}.dots i.today{outline:2px solid var(--ink);outline-offset:1px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;min-height:190px;color:var(--ink);transition:transform .12s,box-shadow .12s}
+.tile:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.07)}
+.tile .ic{width:64px;height:64px}
+.tile b{font-size:22px}
+.tile span{color:var(--muted);font-size:14px}
+.tile.dark{background:#1d1f24;color:#fff;border-color:#1d1f24}.tile.dark span{color:#b8bcc6}
+/* sub tiles */
+.subtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.st{display:flex;gap:12px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;color:var(--ink)}
+.st:hover{border-color:#bdb6a8}
+.st b{display:block;font-size:17px}.st span{font-size:13px;color:var(--muted)}
+.st svg{flex:none}
+/* lists */
+.tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:13px;color:var(--ink)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.search{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 14px;font-size:14px;min-width:150px}
+.grp{margin:18px 0 8px;font-size:13px;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:8px}
+.grp::after{content:"";flex:1;height:1px;background:var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px;display:grid;grid-template-columns:110px minmax(0,1fr);gap:11px}
+.card.s2{box-shadow:inset 4px 0 0 var(--good)}.card.s1{box-shadow:inset 4px 0 0 var(--warn)}
+.img{cursor:pointer}
+.card h3{margin:0;font-size:15px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.card h3 small{font-weight:500;color:var(--muted);font-size:12px}
+.lbl{font-size:12px;color:var(--muted);margin-top:6px;font-weight:600}
+.alg{font-family:var(--mono);font-size:14.5px;font-weight:600;word-spacing:2px;line-height:1.45}
+.setup{font-family:var(--mono);font-size:13px;color:#2b4bbf;background:var(--soft);border-radius:6px;padding:2px 7px;display:inline-block;cursor:copy}
+.alts{font-family:var(--mono);font-size:12.5px;color:#4a4e57}
+.sub{font-size:12.5px;color:var(--muted)}
+.row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:5px 11px;font-size:13px;min-height:32px}
+.btn:hover{border-color:#bbb}.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.st1{color:var(--warn)!important}.st2{color:var(--good)!important}
+details summary{cursor:pointer;font-size:12.5px;color:var(--muted);margin-top:5px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12.5px}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(20,22,28,.55);display:none;align-items:center;justify-content:center;z-index:80;padding:14px}
+.modal.on{display:flex}
+.sheet{background:var(--panel);color:var(--ink);border-radius:18px;max-width:780px;width:100%;max-height:92vh;overflow:auto;padding:18px;position:relative}
+.sheet .x{position:absolute;right:12px;top:8px;border:0;background:none;font-size:26px;color:#777}
+.player{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:center;margin:8px 0}
+.toks{font-family:var(--mono);font-size:18px;font-weight:600;display:flex;flex-wrap:wrap;gap:4px 6px;margin:8px 0;justify-content:center}
+.toks span{padding:2px 6px;border-radius:6px;cursor:pointer}.toks span.done{color:#9aa0a8}.toks span.cur{background:var(--accent);color:#fff}
+.ctrl{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+/* streak page */
+.sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.big{font-size:clamp(32px,5vw,46px);font-weight:800;line-height:1.05}
+.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,15px);grid-auto-columns:15px;justify-content:start;gap:4px;overflow-x:auto;padding-bottom:4px}
+.heat i{width:15px;height:15px;border-radius:3px;background:#e7e3da}
+.heat i.l1{background:#c6e3cf}.heat i.l2{background:#7cc496}.heat i.l3{background:#2f9e5b}.heat i.l4{background:#16673a}.heat i.today{outline:2px solid var(--ink);outline-offset:1px}
+.fig{position:relative;height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.up{color:var(--good)}.down{color:var(--bad)}
+/* practice (compact) */
+.pr{display:grid;grid-template-columns:170px minmax(0,1fr) 240px;gap:16px;align-items:center}
+.pr .setupbig{font-family:var(--mono);font-size:18px;font-weight:600;background:var(--soft);color:#1d3fae;border-radius:10px;padding:8px 10px;word-spacing:3px;cursor:copy}
+.pclock{font-family:var(--mono);font-size:44px;font-weight:700;text-align:center;user-select:none;cursor:pointer;border-radius:12px;background:#f6f3ec;padding:8px 0;touch-action:none}
+.pclock.ready{color:var(--good)}.pclock.run{color:var(--accent)}
+.hist{display:flex;flex-wrap:wrap;gap:5px;font-family:var(--mono);font-size:12.5px;margin-top:10px}
+.hist span{background:#f0ede6;border-radius:6px;padding:2px 7px}
+select.sel{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 8px;font-size:13px}
+/* ===== timer (full-screen app, csTimer-like) ===== */
+body.timer-mode header{display:none}
+body.timer-mode main{padding:0;max-width:none}
+.T{position:fixed;inset:0;display:grid;grid-template-columns:250px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:#eef3d9;color:#111}
+.T *{color:inherit}
+.T .bar{grid-column:1/3;display:flex;align-items:center;gap:10px;background:#f7dada;padding:6px 10px;border-bottom:1px solid #e3bcbc;flex-wrap:wrap}
+.T .tbtn{border:1px solid #d9a9a9;background:#fff3f3;border-radius:8px;padding:5px 10px;font-size:13px;min-height:34px;color:#111}
+.T .tbtn.on{background:#111;color:#fff}
+.T .scrwrap{flex:1;text-align:center;min-width:200px}
+.T .scrtop{font-size:12px;color:#7a5a5a}
+.T .scrtop button{border:0;background:none;color:#1f5eff;padding:0 4px;font-size:12px}
+.T .scr{font-family:var(--mono);font-size:clamp(15px,1.9vw,22px);font-weight:600;word-spacing:5px;line-height:1.35}
+.T .side{background:#f7dada;border-right:1px solid #e3bcbc;overflow:auto;padding:8px;font-size:13px}
+.T .side table{font-size:12.5px;background:#fff6f6}
+.T .side th,.T .side td{padding:3px 5px;border:1px solid #e9caca;text-align:center;white-space:nowrap}
+.T .side th{color:#6b4040}
+.T .side tr.sv{cursor:pointer}.T .side tr.sv:hover td{background:#ffe9e9}
+.T .side .sess{display:flex;gap:4px;margin-bottom:6px}
+.T .side select{flex:1;border:1px solid #d9a9a9;border-radius:6px;padding:3px 5px;background:#fff}
+.T .center{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;user-select:none;touch-action:none;cursor:pointer;overflow:hidden}
+.T .digits svg{display:block;width:min(72vw,820px);max-height:42vh;height:auto}
+.T .center.hold .digits{--seg:#c0392b}.T .center.ready .digits{--seg:#1c8c4e}
+.T .digits{--seg:#111}
+.T .ao{font-size:clamp(18px,2.6vw,30px);margin-top:4px;text-align:center}
+.T .ins{font-family:var(--mono);font-size:clamp(70px,16vw,190px);font-weight:700}
+.T .ins.w8{color:#c77700}.T .ins.w12{color:#c0392b}
+.T .hint{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:12.5px;color:#666}
+.T .simg{position:absolute;right:10px;bottom:10px;background:rgba(255,255,255,.75);border-radius:10px;padding:6px}
+.T .ilabel{font-size:14px;font-weight:700;letter-spacing:.5px;color:#7a5a5a;margin-bottom:6px}.T .digits.w8{--seg:#c77700}.T .digits.w12{--seg:#c0392b}.T #tcancel{margin-top:10px;display:none}.T.insp #tcancel{display:inline-block}
+.T .cfg{position:absolute;top:56px;right:10px;z-index:5;background:#fff;border:1px solid #d9a9a9;border-radius:12px;padding:12px;width:270px;box-shadow:0 10px 30px rgba(0,0,0,.15);font-size:13.5px}
+.T .cfg label{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:6px 0}
+.T .cfg select{border:1px solid #ccc;border-radius:6px;padding:3px}
+/* notation */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:center}
+.scene{height:300px;display:flex;align-items:center;justify-content:center;perspective:900px}
+.cube3{position:relative;width:0;height:0;transform-style:preserve-3d}
+.cubie{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;transform-style:preserve-3d}
+.cubie .f{position:absolute;inset:0;background:#141414;backface-visibility:hidden}
+.cubie .f i{position:absolute;inset:3px;border-radius:6px}
+.hands svg{width:100%;height:auto;max-height:300px}
+.mv{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
+.mvc{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:center;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;color:var(--ink)}
+.mvc:hover{border-color:#bdb6a8}
+.mvc b{font-family:var(--mono);font-size:18px}
+.mvc .sub{font-size:12px;line-height:1.35}
+.algin{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-family:var(--mono);font-size:15px;min-width:220px;flex:1;background:#fff}
+kbd{font-family:var(--mono);background:#fff;border:1px solid #ccc;border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:12px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:8px 16px;border-radius:999px;font-size:13px;opacity:0;transition:.2s;pointer-events:none;z-index:90}
+.toast.on{opacity:1}
+@media (max-width:820px){.pr{grid-template-columns:1fr}.stage{grid-template-columns:1fr}}
+@media (max-width:760px){.grid{grid-template-columns:1fr}.sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .T{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}.T .side{grid-row:3;max-height:34vh;border-right:0;border-top:1px solid #e3bcbc}.T .simg{display:none}}
+@media (max-width:520px){.tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{min-height:150px;padding:14px}.tile .ic{width:46px;height:46px}.tile b{font-size:18px}.tile span{font-size:12.5px}}
+@media (prefers-reduced-motion:reduce){.tile,.toast{transition:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="top">
+  <button class="logo" id="home"><svg viewBox="0 0 30 30"><rect x="1" y="1" width="8.6" height="8.6" rx="2" fill="#FFD500"/><rect x="10.7" y="1" width="8.6" height="8.6" rx="2" fill="#FFD500"/><rect x="20.4" y="1" width="8.6" height="8.6" rx="2" fill="#00A651"/><rect x="1" y="10.7" width="8.6" height="8.6" rx="2" fill="#C41E3A"/><rect x="10.7" y="10.7" width="8.6" height="8.6" rx="2" fill="#FFD500"/><rect x="20.4" y="10.7" width="8.6" height="8.6" rx="2" fill="#FFD500"/><rect x="1" y="20.4" width="8.6" height="8.6" rx="2" fill="#FFD500"/><rect x="10.7" y="20.4" width="8.6" height="8.6" rx="2" fill="#0051BA"/><rect x="20.4" y="20.4" width="8.6" height="8.6" rx="2" fill="#FF6A00"/></svg>Cube Trainer</button>
+  <div class="crumbs" id="crumbs"></div>
+  <div class="meta" id="meta"></div>
+</div></div></header>
+<main class="wrap" id="main"></main>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const DATA = {"cross": [{"id": "C1", "name": "Cross 1", "group": "Tầng trên (U)", "sub": "Cạnh trắng–xanh lá ở vị trí UF, mặt trắng nhìn về U — trắng hướng lên", "alg": "F2", "alts": [], "setup": "F2", "state": "XXXXUXXDXXXXXRXXRXXFXXFXXXXXXXDDDXDXXXXXLXXLXXXXXBXXBX", "moves": 1, "view": "iso_d"}, {"id": "C2", "name": "Cross 2", "group": "Tầng trên (U)", "sub": "Cạnh trắng–xanh lá ở vị trí UR, mặt trắng nhìn về U — trắng hướng lên", "alg": "U F2", "alts": [], "setup": "F2 U'", "state": "XXXXUDXXXXFXXRXXRXXXXXFXXXXXXXDDDXDXXXXXLXXLXXXXXBXXBX", "moves": 2, "view": "iso_d"}, {"id": "C3", "name": "Cross 3", "group": "Tầng trên (U)", "sub": "Cạnh trắng–xanh lá ở vị trí UL, mặt trắng nhìn về U — trắng hướng lên", "alg": "U' F2", "alts": [], "setup": "F2 U", "state": "XXXDUXXXXXXXXRXXRXXXXXFXXXXXXXDDDXDXXFXXLXXLXXXXXBXXBX", "moves": 2, "view": "iso_d"}, {"id": "C4", "name": "Cross 4", "group": "Tầng trên (U)", "sub": "Cạnh trắng–xanh lá ở vị trí UB, mặt trắng nhìn về U — trắng hướng lên", "alg": "U2 F2", "alts": [], "setup": "F2 U2", "state": "XDXXUXXXXXXXXRXXRXXXXXFXXXXXXXDDDXDXXXXXLXXLXXFXXBXXBX", "moves": 2, "view": "iso_d"}, {"id": "C5", "name": "Cross 5", "group": "Tầng trên (U)", "sub": "Cạnh trắng–xanh lá ở vị trí UL, mặt trắng nhìn về L — trắng hướng ra cạnh bên", "alg": "L F' L'", "alts": [], "setup": "L F L'", "state": "XXXFUXXXXXXXXRXXRXXXXXFXXXXXXXDDDXDXXDXXLXXLXXXXXBXXBX", "moves": 3, "view": "iso_d"}, {"id": "C6", "name": "Cross 6", "group": "Tầng trên (U)", "sub": "Cạnh trắng–xanh lá ở vị trí UR, mặt trắng nhìn về R — trắng hướng ra cạnh bên", "alg": "R' F R", "alts": [], "setup": "R' F' R", "state": "XXXXUFXXXXDXXRXXRXXXXXFXXXXXXXDDDXDXXXXXLXXLXXXXXBXXBX", "moves": 3, "view": "iso_d"}, {"id": "C7", "name": "Cross 7", "group": "Tầng trên (U)", "sub": "Cạnh trắng–xanh lá ở vị trí UB, mặt trắng nhìn về B — trắng hướng ra cạnh bên", "alg": "U R' F R", "alts": [], "setup": "R' F' R U'", "state": "XFXXUXXXXXXXXRXXRXXXXXFXXXXXXXDDDXDXXXXXLXXLXXDXXBXXBX", "moves": 4, "view": "iso_d"}, {"id": "C8", "name": "Cross 8", "group": "Tầng trên (U)", "sub": "Cạnh trắng–xanh lá ở vị trí UF, mặt trắng nhìn về F — trắng hướng ra cạnh bên", "alg": "U' R' F R", "alts": [], "setup": "R' F' R U", "state": "XXXXUXXFXXXXXRXXRXXDXXFXXXXXXXDDDXDXXXXXLXXLXXXXXBXXBX", "moves": 4, "view": "iso_d"}, {"id": "C9", "name": "Cross 9", "group": "Tầng giữa (E)", "sub": "Cạnh trắng–xanh lá ở vị trí FR, mặt trắng nhìn về R — nằm ở khe giữa", "alg": "F", "alts": [], "setup": "F'", "state": "XXXXUXXXXXXXDRXXRXXXXXFFXXXXXXDDDXDXXXXXLXXLXXXXXBXXBX", "moves": 1, "view": "iso_d"}, {"id": "C10", "name": "Cross 10", "group": "Tầng giữa (E)", "sub": "Cạnh trắng–xanh lá ở vị trí FL, mặt trắng nhìn về L — nằm ở khe giữa", "alg": "F'", "alts": [], "setup": "F", "state": "XXXXUXXXXXXXXRXXRXXXXFFXXXXXXXDDDXDXXXXXLDXLXXXXXBXXBX", "moves": 1, "view": "iso_d"}, {"id": "C11", "name": "Cross 11", "group": "Tầng giữa (E)", "sub": "Cạnh trắng–xanh lá ở vị trí BR, mặt trắng nhìn về B — nằm ở khe giữa", "alg": "D R D'", "alts": [], "setup": "D R' D'", "state": "XXXXUXXXXXXXXRFXRXXXXXFXXXXXXXDDDXDXXXXXLXXLXXXXDBXXBX", "moves": 3, "view": "iso_d"}, {"id": "C12", "name": "Cross 12", "group": "Tầng giữa (E)", "sub": "Cạnh trắng–xanh lá ở vị trí FR, mặt trắng nhìn về F — nằm ở khe giữa", "alg": "D R' D'", "alts": [], "setup": "D R D'", "state": "XXXXUXXXXXXXFRXXRXXXXXFDXXXXXXDDDXDXXXXXLXXLXXXXXBXXBX", "moves": 3, "view": "iso_d"}, {"id": "C13", "name": "Cross 13", "group": "Tầng giữa (E)", "sub": "Cạnh trắng–xanh lá ở vị trí FL, mặt trắng nhìn về F — nằm ở khe giữa", "alg": "D' L D", "alts": [], "setup": "D' L' D", "state": "XXXXUXXXXXXXXRXXRXXXXDFXXXXXXXDDDXDXXXXXLFXLXXXXXBXXBX", "moves": 3, "view": "iso_d"}, {"id": "C14", "name": "Cross 14", "group": "Tầng giữa (E)", "sub": "Cạnh trắng–xanh lá ở vị trí BL, mặt trắng nhìn về B — nằm ở khe giữa", "alg": "D' L' D", "alts": [], "setup": "D' L D", "state": "XXXXUXXXXXXXXRXXRXXXXXFXXXXXXXDDDXDXXXXFLXXLXXXXXBDXBX", "moves": 3, "view": "iso_d"}, {"id": "C15", "name": "Cross 15", "group": "Tầng giữa (E)", "sub": "Cạnh trắng–xanh lá ở vị trí BL, mặt trắng nhìn về L — nằm ở khe giữa", "alg": "L2 F' L2", "alts": [], "setup": "L2 F L2", "state": "XXXXUXXXXXXXXRXXRXXXXXFXXXXXXXDDDXDXXXXDLXXLXXXXXBFXBX", "moves": 3, "view": "iso_d"}, {"id": "C16", "name": "Cross 16", "group": "Tầng giữa (E)", "sub": "Cạnh trắng–xanh lá ở vị trí BR, mặt trắng nhìn về R — nằm ở khe giữa", "alg": "R2 F R2", "alts": [], "setup": "R2 F' R2", "state": "XXXXUXXXXXXXXRDXRXXXXXFXXXXXXXDDDXDXXXXXLXXLXXXXFBXXBX", "moves": 3, "view": "iso_d"}, {"id": "C17", "name": "Cross 17", "group": "Tầng dưới (D)", "sub": "Cạnh trắng–xanh lá ở vị trí DF, mặt trắng nhìn về F — bị lật (trắng hướng ra ngoài)", "alg": "D' L' D F'", "alts": [], "setup": "F D' L D", "state": "XXXXUXXXXXXXXRXXRXXXXXFXXDXXFXDDDXDXXXXXLXXLXXXXXBXXBX", "moves": 4, "view": "iso_d"}], "f2l": [{"id": "F1", "name": "F2L 1", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "U R U' R'", "alts": ["R' F R F'"], "setup": "R U R' U'", "setup_inverse": "R U R' U'", "state": "XXXXUFXXFRRXXRRXRRXXDFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F2", "name": "F2L 2", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "y' R' U' R", "alts": ["F' U' F"], "setup": "F' U F", "setup_inverse": "F' U F", "state": "XXXRUXXXFRXXXRRXRRXXDFFXFFXDDXDDDDDDXFXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F3", "name": "F2L 3", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "y' U' R' U R", "alts": ["F R' F' R", "y U' L' U L"], "setup": "F' U' F U", "setup_inverse": "F' U' F U", "state": "XXXXUXXRRDXXXRRXRRXFFFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F4", "name": "F2L 4", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "R U R'", "alts": ["y' f R f'", "y F U F'", "y2 L U L'"], "setup": "R U' R'", "setup_inverse": "R U' R'", "state": "XFXXUXXXRDXXXRRXRRXXFFFXFFXDDXDDDDDDXXXLLLLLLXRXBBBBBB", "view": "iso"}, {"id": "F5", "name": "F2L 5", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "U' R U R' U2 R U' R'", "alts": ["U' R U R' U' R U2 R'", "F2 L' U' L U F2"], "setup": "F2 U' L' U L F2", "setup_inverse": "R U R' U2 R U' R' U", "state": "XFXXUXXXFRXXXRRXRRXXDFFXFFXDDXDDDDDDXXXLLLLLLXRXBBBBBB", "view": "iso"}, {"id": "F6", "name": "F2L 6", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "U' R U2 R' U2 R U' R'", "alts": ["U' R U2 R' U' R U2 R'", "U' R U2 R' U R' F R F'"], "setup": "R U' B U2 B' U' R'", "setup_inverse": "R U R' U2 R U2 R' U", "state": "XXXFUXXXFRXXXRRXRRXXDFFXFFXDDXDDDDDDXRXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F7", "name": "F2L 7", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "y' U R' U' R U2 R' U R", "alts": ["d R' U' R U2 R' U R", "U F' U' F U2 F' U F"], "setup": "R2 U B U' B' R2", "setup_inverse": "F' U' F U2 F' U F U'", "state": "XXXRUXXXRDXXXRRXRRXXFFFXFFXDDXDDDDDDXFXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F8", "name": "F2L 8", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "y' U R' U2 R U2 R' U R", "alts": ["d R' U2 R U R' U2 R", "y U L' U2 L U2 L' U L"], "setup": "R2 U2 F R2 F' U2 R2", "setup_inverse": "F' U' F U2 F' U2 F U'", "state": "XRXXUXXXRDXXXRRXRRXXFFFXFFXDDXDDDDDDXXXLLLLLLXFXBBBBBB", "view": "iso"}, {"id": "F9", "name": "F2L 9", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "y' U R' U' R U' R' U' R", "alts": ["U' R U' R' U F' U' F", "F R U R' U' F' R U' R'"], "setup": "R2 B U B' U' R2", "setup_inverse": "F' U F U F' U F U'", "state": "XRXXUXXXFRXXXRRXRRXXDFFXFFXDDXDDDDDDXXXLLLLLLXFXBBBBBB", "view": "iso"}, {"id": "F10", "name": "F2L 10", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "U' R U2 R' y' U R' U' R", "alts": ["U' R U2 R' U F' U' F", "U' R U2 R' d R' U' R"], "setup": "F U F2 U F2 U2 F'", "setup_inverse": "F' U F U' R U2 R' U", "state": "XXXXURXXFRFXXRRXRRXXDFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F11", "name": "F2L 11", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "y' U R' U R U' R' U' R", "alts": ["d R' U R U' R' U' R"], "setup": "F' U F U F' U' F U'", "setup_inverse": "F' U F U F' U' F U'", "state": "XXXXUXXRFRXXXRRXRRXFDFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F12", "name": "F2L 12", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "U' R U R' U R U R'", "alts": ["U2 R U' R' U' R U R'"], "setup": "F2 L' U' L U F2", "setup_inverse": "R U' R' U' R U' R' U", "state": "XXXFUXXXRDXXXRRXRRXXFFFXFFXDDXDDDDDDXRXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F13", "name": "F2L 13", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "y' U R' U2 R d' R U R'", "alts": ["U R U' R' U' R U R' U' R U R'"], "setup": "R U2 B U2 B' U R'", "setup_inverse": "R U' R' d R' U2 R U' y", "state": "XXXXUXXFRDXXXRRXRRXRFFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F14", "name": "F2L 14", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "U' R U' R' U R U R'", "alts": [], "setup": "R U' R' U' R U R' U", "setup_inverse": "R U' R' U' R U R' U", "state": "XXXXUFXXRDRXXRRXRRXXFFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F15", "name": "F2L 15", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "y' R' U R U' y U' R U R'", "alts": ["R' D' R U' R' D R U R U' R'", "U R' F R F' U R U R'"], "setup": "R U' B U' B' U2 R'", "setup_inverse": "R U' R' U y' U R' U' R y", "state": "XXXXUXXFFRXXXRRXRRXRDFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F16", "name": "F2L 16", "group": "Góc ở trên, trắng hướng lên", "gorder": 3, "alg": "R U2 R' U' R U R'", "alts": ["R U R' U' R U2 R' U2 R U R'"], "setup": "R U' R' U R U2 R'", "setup_inverse": "R U' R' U R U2 R'", "state": "XXXXUFXXDFRXXRRXRRXXRFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F17", "name": "F2L 17", "group": "Góc & cạnh ở tầng trên", "gorder": 1, "alg": "R U' R' U d R' U' R", "alts": ["R U' R' U2 F' U' F", "R U' R' U2 y' R' U' R"], "setup": "F' U F U2 R U R'", "setup_inverse": "F' U F U2 R U R'", "state": "XXXXURXXRDFXXRRXRRXXFFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F18", "name": "F2L 18", "group": "Góc ở trên, trắng hướng lên", "gorder": 3, "alg": "y' R' U2 R U R' U' R", "alts": ["R' F R F' R U' R' U R U' R'"], "setup": "F' U F U' F' U2 F", "setup_inverse": "F' U F U' F' U2 F", "state": "XXXXUXXRDFXXXRRXRRXFRFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F19", "name": "F2L 19", "group": "Góc ở trên, trắng hướng lên", "gorder": 3, "alg": "U R U2 R' U R U' R'", "alts": ["U R U2 R2 F R F'", "R U' R' U R U' R' U R U R'"], "setup": "R2 B' R' B U' R' U'", "setup_inverse": "R U R' U' R U2 R' U'", "state": "XFXXUXXXDFXXXRRXRRXXRFFXFFXDDXDDDDDDXXXLLLLLLXRXBBBBBB", "view": "iso"}, {"id": "F20", "name": "F2L 20", "group": "Góc ở trên, trắng hướng lên", "gorder": 3, "alg": "U2 R U R' U R U' R'", "alts": [], "setup": "R B U2 B' R'", "setup_inverse": "R U R' U' R U' R' U2", "state": "XXXFUXXXDFXXXRRXRRXXRFFXFFXDDXDDDDDDXRXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F21", "name": "F2L 21", "group": "Góc ở trên, trắng hướng lên", "gorder": 3, "alg": "y' U' R' U2 R U' R' U R", "alts": ["U' R U' R2 F R F' R U' R'"], "setup": "R' F R F2 U2 F U", "setup_inverse": "F' U' F U F' U2 F U", "state": "XXXRUXXXDFXXXRRXRRXXRFFXFFXDDXDDDDDDXFXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F22", "name": "F2L 22", "group": "Góc ở trên, trắng hướng lên", "gorder": 3, "alg": "y' U2 R' U' R U' R' U R", "alts": ["F' L' U2 L F"], "setup": "F' L' U2 L F", "setup_inverse": "F' U' F U F' U F U2", "state": "XRXXUXXXDFXXXRRXRRXXRFFXFFXDDXDDDDDDXXXLLLLLLXFXBBBBBB", "view": "iso"}, {"id": "F23", "name": "F2L 23", "group": "Góc ở trên, trắng hướng lên", "gorder": 3, "alg": "R U R' U2 R U R' U' R U R'", "alts": ["U F R' F' R U R U R'", "U R U' R' U' R U' R' U R U' R'"], "setup": "R2 U R' U R U2 R2 U2", "setup_inverse": "R U' R' U R U' R' U2 R U' R'", "state": "XXXXUXXFDFXXXRRXRRXRRFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F24", "name": "F2L 24", "group": "Góc ở trên, trắng hướng lên", "gorder": 3, "alg": "y' R' U' R U2 R' U' R U R' U' R", "alts": ["F U R U' R' F' R U' R'", "U' R U R2 F R F' R U' R'"], "setup": "R2 B' R' B2 U' B' R' U2", "setup_inverse": "F' U F U' F' U F U2 F' U F", "state": "XXXXURXXDFFXXRRXRRXXRFFXFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F25", "name": "F2L 25", "group": "Góc trong khe, cạnh ở trên", "gorder": 4, "alg": "y U' L' U L d R U' R'", "alts": ["U' R' F R F' R U R'", "R' F' R U R U' R' F"], "setup": "R' U2 B' R B U2 R", "setup_inverse": "R U R' d' L' U' L U y'", "state": "XXXXUFXXXXRXXRRRRRXXXFFXFFFDDDDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F26", "name": "F2L 26", "group": "Góc trong khe, cạnh ở trên", "gorder": 4, "alg": "R U' R' U R U' R'", "alts": ["F' U' F U2 R U' R'"], "setup": "R2 B' R' B U2 R'", "setup_inverse": "R U R' U' R U R'", "state": "XXXXUFXXXXRXXRRFRRXXXFFXFFDDDRDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F27", "name": "F2L 27", "group": "Góc trong khe, cạnh ở trên", "gorder": 4, "alg": "y' R' U' R U R' U' R", "alts": ["R' F R F' U R U' R'"], "setup": "F' U F U' F' U F", "setup_inverse": "F' U F U' F' U F", "state": "XXXXUXXRXXXXXRRFRRXFXFFXFFDDDRDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F28", "name": "F2L 28", "group": "Góc trong khe, cạnh ở trên", "gorder": 4, "alg": "U R U' R' F R' F' R", "alts": ["y' R U R U R U' R' U' R'", "U R U' R' U' F' U F"], "setup": "R' U2 B' R' B U2 R", "setup_inverse": "R' F R F' R U R' U'", "state": "XXXXUXXRXXXXXRRRRRXFXFFXFFFDDDDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F29", "name": "F2L 29", "group": "Góc trong khe, cạnh ở trên", "gorder": 4, "alg": "y' R' U R U' R' U R", "alts": ["R U R' U' F R' F' R", "F' U F U' F' U F"], "setup": "F' U2 F R U2 R'", "setup_inverse": "F' U' F U F' U' F", "state": "XXXXUXXRXXXXXRRDRRXFXFFXFFRDDFDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F30", "name": "F2L 30", "group": "Góc trong khe, cạnh ở trên", "gorder": 4, "alg": "R U R' U' R U R'", "alts": ["U' R U2 R' U2 R U R'", "U' F R' F' R2 U R'"], "setup": "R U' R' U R U' R'", "setup_inverse": "R U' R' U R U' R'", "state": "XXXXUFXXXXRXXRRDRRXXXFFXFFRDDFDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F31", "name": "F2L 31", "group": "Góc ở trên, cạnh trong khe", "gorder": 2, "alg": "R U' R' y' R' U2 R", "alts": ["U' R' F R F' R U' R'", "R U' R' U2 F R' F' R"], "setup": "F' U2 F R U R'", "setup_inverse": "F' U2 F R U R'", "state": "XXXXUXXXDFXXFRRXRRXXRFFRFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F32", "name": "F2L 32", "group": "Góc ở trên, cạnh trong khe", "gorder": 2, "alg": "U' R U' R' U2 R U' R'", "alts": ["U' R U' R' U R' F R F'"], "setup": "R U2 B U2 B' R' U2", "setup_inverse": "R U R' U2 R U R' U", "state": "XXXXUXXXFRXXRRRXRRXXDFFFFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F33", "name": "F2L 33", "group": "Góc ở trên, cạnh trong khe", "gorder": 2, "alg": "U' R U R' d R' U' R", "alts": ["U2 R U R' y' U' R' U R"], "setup": "F' U F U' R U' R' U", "setup_inverse": "F' U F U' R U' R' U", "state": "XXXXUXXXFRXXFRRXRRXXDFFRFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F34", "name": "F2L 34", "group": "Góc ở trên, cạnh trong khe", "gorder": 2, "alg": "R U R' U' R U R' U' R U R'", "alts": ["R2 U R2 U R2 U2 R2"], "setup": "R2 U2 R2 U' R2 U' R2", "setup_inverse": "R U' R' U R U' R' U R U' R'", "state": "XXXXUXXXDFXXRRRXRRXXRFFFFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F35", "name": "F2L 35", "group": "Góc ở trên, cạnh trong khe", "gorder": 2, "alg": "U' R U2 R' U R U R'", "alts": ["U R U R' U2 R U R'", "U R' D' R U' R' D R"], "setup": "R B U2 B' U2 R' U'", "setup_inverse": "R U' R' U' R U2 R' U", "state": "XXXXUXXXRDXXRRRXRRXXFFFFFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F36", "name": "F2L 36", "group": "Góc ở trên, cạnh trong khe", "gorder": 2, "alg": "y' U R' U' R d' R U R'", "alts": ["U F' U' F U' R U R'", "U2 R' F R F' U2 R U R'"], "setup": "R U' R' U F' U F U'", "setup_inverse": "R U' R' d R' U R U' y", "state": "XXXXUXXXRDXXFRRXRRXXFFFRFFXDDXDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F37", "name": "F2L 37", "group": "Góc & cạnh trong khe", "gorder": 5, "alg": "R U' R' U' R U R' U2 R U' R'", "alts": ["R U R' U' R U2 R' U' R U R'", "R2 U2 R' U' R U' R' U2 R'"], "setup": "R2 U2 F R' F' U2 R' U2 R'", "setup_inverse": "R U R' U2 R U' R' U R U R'", "state": "XXXXUXXXXXXXRRRFRRXXXFFFFFDDDRDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F38", "name": "F2L 38", "group": "Góc & cạnh trong khe", "gorder": 5, "alg": "R U' R' U y' R' U' R U' R' U' R", "alts": ["R U' R' U' R U' R' U y' R' U' R", "F' L' U2 L F R U R'"], "setup": "R2 B' R' B2 U' B' U2 R'", "setup_inverse": "F' U F U F' U F U' R U R'", "state": "XXXXUXXXXXXXFRRFRRXXXFFRFFDDDRDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F39", "name": "F2L 39", "group": "Góc & cạnh trong khe", "gorder": 5, "alg": "R U' R' d R' U2 R U2 R' U R", "alts": ["R2 U2 F R2 F' U2 R' U R'"], "setup": "R2 U2 F R2 F' U2 R' U R'", "setup_inverse": "F' U' F U2 F' U2 F U' R U R'", "state": "XXXXUXXXXXXXFRRRRRXXXFFRFFFDDDDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F40", "name": "F2L 40", "group": "Góc & cạnh trong khe", "gorder": 5, "alg": "R U' R' U R U2 R' U R U' R'", "alts": ["R U2 R U R' U R U2 R2", "R U R' U2 R U' R' U R U R'"], "setup": "R2 U2 R' U' R U' R' U2 R'", "setup_inverse": "R U R' U' R U2 R' U' R U R'", "state": "XXXXUXXXXXXXRRRDRRXXXFFFFFRDDFDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}, {"id": "F41", "name": "F2L 41", "group": "Góc & cạnh trong khe", "gorder": 5, "alg": "R U' R' U d R' U' R U' R' U R", "alts": ["R U' R' r U' r' U2 r U r'", "R U' R' F' L' U2 L F"], "setup": "F' L' U2 L F R U R'", "setup_inverse": "F' U' F U F' U F U2 R U R'", "state": "XXXXUXXXXXXXFRRDRRXXXFFRFFRDDFDDDDDDXXXLLLLLLXXXBBBBBB", "view": "iso"}], "oll": [{"id": "O1", "name": "OLL 1", "nick": "Runway", "group": "Dot – chấm", "alg": "R U2 R2 F R F' U2 R' F R F'", "alts": [], "setup": "F R' F' R U2 F R' F' R2 U2 R'", "state": "XXXXUXXXXUUURRRRRRXUXFFFFFFDDDDDDDDDUUULLLLLLXUXBBBBBB", "view": "top"}, {"id": "O2", "name": "OLL 2", "nick": "Zamboni", "group": "Dot – chấm", "alg": "F R U R' U' F' f R U R' U' f'", "alts": [], "setup": "f U R U' R' f' F U R U' R' F'", "state": "XXXXUXXXXXUXRRRRRRXUUFFFFFFDDDDDDDDDUUULLLLLLUUXBBBBBB", "view": "top"}, {"id": "O3", "name": "OLL 3", "nick": "Anti-mouse", "group": "Dot – chấm", "alg": "f R U R' U' f' U' F R U R' U' F'", "alts": [], "setup": "F U R U' R' F' U f U R U' R' f'", "state": "XXXXUXXXUXUURRRRRRXUXFFFFFFDDDDDDDDDXUULLLLLLXUUBBBBBB", "view": "top"}, {"id": "O4", "name": "OLL 4", "nick": "Mouse", "group": "Dot – chấm", "alg": "f R U R' U' f' U F R U R' U' F'", "alts": [], "setup": "F U R U' R' F' U' f U R U' R' f'", "state": "XXUXUXXXXUUXRRRRRRUUXFFFFFFDDDDDDDDDUUXLLLLLLXUXBBBBBB", "view": "top"}, {"id": "O5", "name": "OLL 5", "nick": "Lefty square", "group": "Square – hình vuông", "alg": "r' U2 R U R' U r", "alts": [], "setup": "r' U' R U' R' U2 r", "state": "XXXXUUXUUXXURRRRRRXXXFFFFFFDDDDDDDDDXUULLLLLLXUUBBBBBB", "view": "top"}, {"id": "O6", "name": "OLL 6", "nick": "Righty square", "group": "Square – hình vuông", "alg": "r U2 R' U' R U' r'", "alts": [], "setup": "r U R' U R U2 r'", "state": "XUUXUUXXXUXXRRRRRRUUXFFFFFFDDDDDDDDDUUXLLLLLLXXXBBBBBB", "view": "top"}, {"id": "O7", "name": "OLL 7", "nick": "Lightning", "group": "Small lightning bolt – tia chớp nhỏ", "alg": "r U R' U R U2 r'", "alts": [], "setup": "r U2 R' U' R U' r'", "state": "XUXUUXUXXXUURRRRRRXUUFFFFFFDDDDDDDDDXXXLLLLLLXXUBBBBBB", "view": "top"}, {"id": "O8", "name": "OLL 8", "nick": "Reverse lightning", "group": "Small lightning bolt – tia chớp nhỏ", "alg": "l' U' L U' L' U2 l", "alts": ["(U2) r' U' R U' R' U2 r"], "setup": "l' U2 L U L' U l", "state": "XUXXUUXXUXXXRRRRRRUUXFFFFFFDDDDDDDDDUUXLLLLLLUXXBBBBBB", "view": "top"}, {"id": "O9", "name": "OLL 9", "nick": "Kite", "group": "Fish – con cá", "alg": "R U R' U' R' F R2 U R' U' F'", "alts": [], "setup": "F U R U' R2 F' R U R U' R'", "state": "XUXUUXXXUXUXRRRRRRUUXFFFFFFDDDDDDDDDUXXLLLLLLUXXBBBBBB", "view": "top"}, {"id": "O10", "name": "OLL 10", "nick": "Anti-kite", "group": "Fish – con cá", "alg": "R U R' U R' F R F' R U2 R'", "alts": [], "setup": "R U2 R' F R' F' R U' R U' R'", "state": "XXUUUXXUXXUXRRRRRRXXUFFFFFFDDDDDDDDDXXULLLLLLXUUBBBBBB", "view": "top"}, {"id": "O11", "name": "OLL 11", "nick": "Downstairs", "group": "Small lightning bolt – tia chớp nhỏ", "alg": "r U R' U R' F R F' R U2 r'", "alts": ["(U2) r' R2 U R' U R U2 R' U M'"], "setup": "r U2 R' F R' F' R U' R U' r'", "state": "XUUUUXXXXXUXRRRRRRXUUFFFFFFDDDDDDDDDXXULLLLLLXXUBBBBBB", "view": "top"}, {"id": "O12", "name": "OLL 12", "nick": "Upstairs", "group": "Small lightning bolt – tia chớp nhỏ", "alg": "M' R' U' R U' R' U2 R U' M", "alts": [], "setup": "M' U R' U2 R U R' U R M", "state": "UUXXUUXXXUXXRRRRRRUUXFFFFFFDDDDDDDDDXUXLLLLLLUXXBBBBBB", "view": "top"}, {"id": "O13", "name": "OLL 13", "nick": "Gun", "group": "Knight move – nước mã", "alg": "F U R U' R2 F' R U R U' R'", "alts": ["r U' r' U' r U r' y' R' U R"], "setup": "R U R' U' R' F R2 U R' U' F'", "state": "XXXUUUUXXXXURRRRRRXUUFFFFFFDDDDDDDDDXXXLLLLLLXUUBBBBBB", "view": "top"}, {"id": "O14", "name": "OLL 14", "nick": "Anti-gun", "group": "Knight move – nước mã", "alg": "R' F R U R' F' R F U' F'", "alts": [], "setup": "F U F' R' F R U' R' F' R", "state": "XXXUUUXXUXXXRRRRRRUUXFFFFFFDDDDDDDDDUXXLLLLLLUUXBBBBBB", "view": "top"}, {"id": "O15", "name": "OLL 15", "nick": "Squeegee", "group": "Knight move – nước mã", "alg": "l' U' l L' U' L U l' U l", "alts": ["(U2) r' U' r R' U' R U r' U r"], "setup": "l' U' l U' L' U L l' U l", "state": "UXXUUUXXXXXURRRRRRXUUFFFFFFDDDDDDDDDXXULLLLLLXUXBBBBBB", "view": "top"}, {"id": "O16", "name": "OLL 16", "nick": "Anti-squeegee", "group": "Knight move – nước mã", "alg": "r U r' R U R' U' r U' r'", "alts": [], "setup": "r U r' U R U' R' r U' r'", "state": "XXUUUUXXXUXXRRRRRRUUXFFFFFFDDDDDDDDDUXXLLLLLLXUXBBBBBB", "view": "top"}, {"id": "O17", "name": "OLL 17", "nick": "Slash", "group": "Dot – chấm", "alg": "F R' F' R2 r' U R U' R' U' M'", "alts": ["(U2) R U R' U R' F R F' U2' R' F R F'"], "setup": "M U R U R' U' r R2 F R F'", "state": "UXXXUXXXUXUURRRRRRUUXFFFFFFDDDDDDDDDXUXLLLLLLXUXBBBBBB", "view": "top"}, {"id": "O18", "name": "OLL 18", "nick": "Crown", "group": "Dot – chấm", "alg": "r U R' U R U2 r2 U' R U' R' U2 r", "alts": [], "setup": "r' U2 R U R' U r2 U2 R' U' R U' r'", "state": "UXUXUXXXXXUXRRRRRRUUUFFFFFFDDDDDDDDDXUXLLLLLLXUXBBBBBB", "view": "top"}, {"id": "O19", "name": "OLL 19", "nick": "Bunny", "group": "Dot – chấm", "alg": "r' R U R U R' U' M' R' F R F'", "alts": ["M U R U R' U' M' R' F R F'"], "setup": "F R' F' R M U R U' R' U' R' r", "state": "UXUXUXXXXUUXRRRRRRXUXFFFFFFDDDDDDDDDXUULLLLLLXUXBBBBBB", "view": "top"}, {"id": "O20", "name": "OLL 20", "nick": "X / Checkers", "group": "Dot – chấm", "alg": "r U R' U' M2 U R U' R' U' M'", "alts": ["M U R U R' U' M2' U R U' r'"], "setup": "M U R U R' U' M2 U R U' r'", "state": "UXUXUXUXUXUXRRRRRRXUXFFFFFFDDDDDDDDDXUXLLLLLLXUXBBBBBB", "view": "top"}, {"id": "O21", "name": "OLL 21", "nick": "H / Double Sune", "group": "Cross – đủ cạnh (OCLL)", "alg": "R U2 R' U' R U R' U' R U' R'", "alts": ["F R U R' U' R U R' U' R U R' U' F'"], "setup": "R U R' U R U' R' U R U2 R'", "state": "XUXUUUXUXXXXRRRRRRUXUFFFFFFDDDDDDDDDXXXLLLLLLUXUBBBBBB", "view": "top"}, {"id": "O22", "name": "OLL 22", "nick": "Pi", "group": "Cross – đủ cạnh (OCLL)", "alg": "R U2 R2 U' R2 U' R2 U2 R", "alts": [], "setup": "R' U2 R2 U R2 U R2 U2 R'", "state": "XUXUUUXUXXXXRRRRRRXXUFFFFFFDDDDDDDDDUXULLLLLLUXXBBBBBB", "view": "top"}, {"id": "O23", "name": "OLL 23", "nick": "Headlights", "group": "Cross – đủ cạnh (OCLL)", "alg": "R2 D' R U2 R' D R U2 R", "alts": ["(U2) R2 D R' U2 R D' R' U2 R'"], "setup": "R' U2 R' D' R U2 R' D R2", "state": "XUXUUUUUUXXXRRRRRRXXXFFFFFFDDDDDDDDDXXXLLLLLLUXUBBBBBB", "view": "top"}, {"id": "O24", "name": "OLL 24", "nick": "Chameleon", "group": "Cross – đủ cạnh (OCLL)", "alg": "r U R' U' r' F R F'", "alts": [], "setup": "F R' F' r U R U' r'", "state": "XUUUUUXUUXXXRRRRRRUXXFFFFFFDDDDDDDDDXXXLLLLLLXXUBBBBBB", "view": "top"}, {"id": "O25", "name": "OLL 25", "nick": "Bowtie", "group": "Cross – đủ cạnh (OCLL)", "alg": "F' r U R' U' r' F R", "alts": [], "setup": "R' F' r U R U' r' F", "state": "XUUUUUUUXXXXRRRRRRXXUFFFFFFDDDDDDDDDUXXLLLLLLXXXBBBBBB", "view": "top"}, {"id": "O26", "name": "OLL 26", "nick": "Anti-Sune", "group": "Cross – đủ cạnh (OCLL)", "alg": "R U2 R' U' R U' R'", "alts": [], "setup": "R U R' U R U2 R'", "state": "XUUUUUXUXUXXRRRRRRUXXFFFFFFDDDDDDDDDUXXLLLLLLXXXBBBBBB", "view": "top"}, {"id": "O27", "name": "OLL 27", "nick": "Sune", "group": "Cross – đủ cạnh (OCLL)", "alg": "R U R' U R U2 R'", "alts": [], "setup": "R U2 R' U' R U' R'", "state": "XUXUUUUUXXXURRRRRRXXUFFFFFFDDDDDDDDDXXXLLLLLLXXUBBBBBB", "view": "top"}, {"id": "O28", "name": "OLL 28", "nick": "Stealth", "group": "Corners oriented – đủ góc", "alg": "r U R' U' r' R U R U' R'", "alts": ["r U R' U' M U R U' R'"], "setup": "R U R' U' R' r U R U' r'", "state": "UUUUUXUXUXUXRRRRRRXUXFFFFFFDDDDDDDDDXXXLLLLLLXXXBBBBBB", "view": "top"}, {"id": "O29", "name": "OLL 29", "nick": "Spotted chameleon", "group": "Awkward – khó nhận", "alg": "R U R' U' R U' R' F' U' F R U R'", "alts": ["(U') y R U R' U' R U' R' F' U' F R U R'"], "setup": "R U' R' F' U F R U R' U R U' R'", "state": "XUUUUXXXUXUXRRRRRRUUXFFFFFFDDDDDDDDDXXXLLLLLLXXUBBBBBB", "view": "top"}, {"id": "O30", "name": "OLL 30", "nick": "Anti-spotted chameleon", "group": "Awkward – khó nhận", "alg": "F R' F R2 U' R' U' R U R' F2", "alts": ["F U R U2 R' U' R U2 R' U' F'"], "setup": "F2 R U' R' U R U R2 F' R F'", "state": "XUXUUXUXUXUURRRRRRXUXFFFFFFDDDDDDDDDUXXLLLLLLXXXBBBBBB", "view": "top"}, {"id": "O31", "name": "OLL 31", "nick": "Couch", "group": "P shape", "alg": "R' U' F U R U' R' F' R", "alts": [], "setup": "R' F R U R' U' F' U R", "state": "XUUXUUXXUXXXRRRRRRUUXFFFFFFDDDDDDDDDXUXLLLLLLXXUBBBBBB", "view": "top"}, {"id": "O32", "name": "OLL 32", "nick": "Anti-couch", "group": "P shape", "alg": "L U F' U' L' U L F L'", "alts": ["(U2) R U B' U' R' U R B R'"], "setup": "L F' L' U' L U F U' L'", "state": "UUXUUXUXXXUXRRRRRRXUUFFFFFFDDDDDDDDDXXXLLLLLLUXXBBBBBB", "view": "top"}, {"id": "O33", "name": "OLL 33", "nick": "Shoelaces", "group": "T shape", "alg": "R U R' U' R' F R F'", "alts": [], "setup": "F R' F' R U R U' R'", "state": "XXUUUUXXUXXXRRRRRRUUXFFFFFFDDDDDDDDDXXXLLLLLLXUUBBBBBB", "view": "top"}, {"id": "O34", "name": "OLL 34", "nick": "City", "group": "C shape", "alg": "R U R2 U' R' F R U R U' F'", "alts": [], "setup": "F U R' U' R' F' R U R2 U' R'", "state": "XXXUUUUXUXXURRRRRRXUXFFFFFFDDDDDDDDDUXXLLLLLLXUXBBBBBB", "view": "top"}, {"id": "O35", "name": "OLL 35", "nick": "Fish salad", "group": "Fish – con cá", "alg": "R U2 R2 F R F' R U2 R'", "alts": [], "setup": "R U2 R' F R' F' R2 U2 R'", "state": "UXXXUUXUUXXURRRRRRUXXFFFFFFDDDDDDDDDXUXLLLLLLXUXBBBBBB", "view": "top"}, {"id": "O36", "name": "OLL 36", "nick": "Wario", "group": "W shape", "alg": "L' U' L U' L' U L U L F' L' F", "alts": ["(U2) R' U' R U' R' U R U l U' R' U x"], "setup": "F' L F L' U' L' U' L U L' U L", "state": "UUXXUUXXUXXXRRRRRRXUXFFFFFFDDDDDDDDDXUULLLLLLUXXBBBBBB", "view": "top"}, {"id": "O37", "name": "OLL 37", "nick": "Mounted fish", "group": "Fish – con cá", "alg": "F R' F' R U R U' R'", "alts": ["F R U' R' U' R U R' F'"], "setup": "R U R' U' R' F R F'", "state": "UUXUUXXXUXUURRRRRRUUXFFFFFFDDDDDDDDDXXXLLLLLLXXXBBBBBB", "view": "top"}, {"id": "O38", "name": "OLL 38", "nick": "Mario", "group": "W shape", "alg": "R U R' U R U' R' U' R' F R F'", "alts": [], "setup": "F R' F' R U R U R' U' R U' R'", "state": "XUUUUXUXXUUXRRRRRRXUXFFFFFFDDDDDDDDDXXXLLLLLLXXUBBBBBB", "view": "top"}, {"id": "O39", "name": "OLL 39", "nick": "Fung", "group": "Big lightning bolt – tia chớp lớn", "alg": "L F' L' U' L U F U' L'", "alts": [], "setup": "L U F' U' L' U L F L'", "state": "XXUUUUUXXUXXRRRRRRXUXFFFFFFDDDDDDDDDXXXLLLLLLXUUBBBBBB", "view": "top"}, {"id": "O40", "name": "OLL 40", "nick": "Anti-Fung", "group": "Big lightning bolt – tia chớp lớn", "alg": "R' F R U R' U' F' U R", "alts": [], "setup": "R' U' F U R U' R' F' R", "state": "UXXUUUXXUXXXRRRRRRXUXFFFFFFDDDDDDDDDXXULLLLLLUUXBBBBBB", "view": "top"}, {"id": "O41", "name": "OLL 41", "nick": "Awkward fish", "group": "Awkward – khó nhận", "alg": "R U R' U R U2 R' F R U R' U' F'", "alts": [], "setup": "F U R U' R' F' R U2 R' U' R U' R'", "state": "XUXUUXUXUXUXRRRRRRXUXFFFFFFDDDDDDDDDXXXLLLLLLUXUBBBBBB", "view": "top"}, {"id": "O42", "name": "OLL 42", "nick": "Lefty awkward fish", "group": "Awkward – khó nhận", "alg": "R' U' R U' R' U2 R F R U R' U' F'", "alts": [], "setup": "F U R U' R' F' R' U2 R U R' U R", "state": "UXUUUXXUXXUXRRRRRRUXUFFFFFFDDDDDDDDDXXXLLLLLLXUXBBBBBB", "view": "top"}, {"id": "O43", "name": "OLL 43", "nick": "Ant", "group": "P shape", "alg": "F' U' L' U L F", "alts": ["(U') R' U' F' U F R"], "setup": "F' L' U' L U F", "state": "XUUXUUXXUXXXRRRRRRXUXFFFFFFDDDDDDDDDUUULLLLLLXXXBBBBBB", "view": "top"}, {"id": "O44", "name": "OLL 44", "nick": "P (f-trigger)", "group": "P shape", "alg": "F U R U' R' F'", "alts": ["(U2) f R U R' U' f'"], "setup": "F R U R' U' F'", "state": "UUXUUXUXXUUURRRRRRXUXFFFFFFDDDDDDDDDXXXLLLLLLXXXBBBBBB", "view": "top"}, {"id": "O45", "name": "OLL 45", "nick": "T", "group": "T shape", "alg": "F R U R' U' F'", "alts": [], "setup": "F U R U' R' F'", "state": "XXUUUUXXUXXXRRRRRRXUXFFFFFFDDDDDDDDDUXULLLLLLXUXBBBBBB", "view": "top"}, {"id": "O46", "name": "OLL 46", "nick": "Seein' headlights", "group": "C shape", "alg": "R' U' R' F R F' U R", "alts": [], "setup": "R' U' F R' F' R U R", "state": "UUXXUXUUXUUURRRRRRXXXFFFFFFDDDDDDDDDXUXLLLLLLXXXBBBBBB", "view": "top"}, {"id": "O47", "name": "OLL 47", "nick": "Anti-breakneck", "group": "Small L shape", "alg": "R' U' R' F R F' R' F R F' U R", "alts": ["F' L' U' L U L' U' L U F"], "setup": "R' U' F R' F' R F R' F' R U R", "state": "XUXXUUXXXUXURRRRRRUUXFFFFFFDDDDDDDDDXUXLLLLLLXXUBBBBBB", "view": "top"}, {"id": "O48", "name": "OLL 48", "nick": "Breakneck", "group": "Small L shape", "alg": "F R U R' U' R U R' U' F'", "alts": [], "setup": "F U R U' R' U R U' R' F'", "state": "XUXUUXXXXXUXRRRRRRXUUFFFFFFDDDDDDDDDUXULLLLLLUXXBBBBBB", "view": "top"}, {"id": "O49", "name": "OLL 49", "nick": "Right back squeezy", "group": "Small L shape", "alg": "r U' r2 U r2 U r2 U' r", "alts": [], "setup": "r' U r2 U' r2 U' r2 U r'", "state": "XUXXUUXXXXXXRRRRRRXUUFFFFFFDDDDDDDDDUUULLLLLLUXXBBBBBB", "view": "top"}, {"id": "O50", "name": "OLL 50", "nick": "Right front squeezy", "group": "Small L shape", "alg": "r' U r2 U' r2 U' r2 U r'", "alts": [], "setup": "r U' r2 U r2 U r2 U' r", "state": "XXXXUUXUXXXXRRRRRRXXUFFFFFFDDDDDDDDDUUULLLLLLUUXBBBBBB", "view": "top"}, {"id": "O51", "name": "OLL 51", "nick": "Bottlecap", "group": "I shape – đường thẳng", "alg": "F U R U' R' U R U' R' F'", "alts": ["(U2) f R U R' U' R U R' U' f'"], "setup": "F R U R' U' R U R' U' F'", "state": "XXXUUUXXXUXURRRRRRUUXFFFFFFDDDDDDDDDXXXLLLLLLXUUBBBBBB", "view": "top"}, {"id": "O52", "name": "OLL 52", "nick": "Rice cooker", "group": "I shape – đường thẳng", "alg": "R U R' U R U' B U' B' R'", "alts": ["R' U' R U' R' U y' R' U R B"], "setup": "R B U B' U R' U' R U' R'", "state": "XUXXUXXUXUUURRRRRRUXXFFFFFFDDDDDDDDDXUXLLLLLLXXUBBBBBB", "view": "top"}, {"id": "O53", "name": "OLL 53", "nick": "Frying pan", "group": "Small L shape", "alg": "l' U2 L U L' U' L U L' U l", "alts": ["(U) r' U' R U' R' U R U' R' U2 r"], "setup": "l' U' L U' L' U L U' L' U2 l", "state": "XUXXUUXXXXXXRRRRRRUUUFFFFFFDDDDDDDDDXUXLLLLLLUXUBBBBBB", "view": "top"}, {"id": "O54", "name": "OLL 54", "nick": "Anti-frying pan", "group": "Small L shape", "alg": "r U2 R' U' R U R' U' R U' r'", "alts": ["(U) r U R' U R U' R' U R U2' r'"], "setup": "r U R' U R U' R' U R U2 r'", "state": "XUXUUXXXXXUXRRRRRRUUUFFFFFFDDDDDDDDDXXXLLLLLLUXUBBBBBB", "view": "top"}, {"id": "O55", "name": "OLL 55", "nick": "Highway", "group": "I shape – đường thẳng", "alg": "R' F R U R U' R2 F' R2 U' R' U R U R'", "alts": ["(U) y R' F R U R U' R2' F' R2 U' R' U R U R'"], "setup": "R U' R' U' R U R2 F R2 U R' U' R' F' R", "state": "XXXUUUXXXXXXRRRRRRUUUFFFFFFDDDDDDDDDXXXLLLLLLUUUBBBBBB", "view": "top"}, {"id": "O56", "name": "OLL 56", "nick": "Streetlights", "group": "I shape – đường thẳng", "alg": "r' U' r U' R' U R U' R' U R r' U r", "alts": [], "setup": "r' U' r R' U' R U R' U' R U r' U r", "state": "XXXUUUXXXUXURRRRRRXUXFFFFFFDDDDDDDDDUXULLLLLLXUXBBBBBB", "view": "top"}, {"id": "O57", "name": "OLL 57", "nick": "H (Mummy)", "group": "Corners oriented – đủ góc", "alg": "R U R' U' M' U R U' r'", "alts": [], "setup": "r U R' U' M U R U' R'", "state": "UXUUUUUXUXXXRRRRRRXUXFFFFFFDDDDDDDDDXXXLLLLLLXUXBBBBBB", "view": "top"}], "pll": [{"id": "PUa", "name": "Ua perm", "group": "Edges only – chỉ đổi cạnh", "alg": "M2 U M U2 M' U M2", "alts": ["R U' R U R U R U' R' U' R2"], "setup": "M2 U' M U2 M' U' M2", "state": "UUUUUUUUURLRRRRRRRFRFFFFFFFDDDDDDDDDLFLLLLLLLBBBBBBBBB", "arrows": [[3, 7], [5, 3], [7, 5]], "view": "top"}, {"id": "PUb", "name": "Ub perm", "group": "Edges only – chỉ đổi cạnh", "alg": "M2 U' M U2 M' U' M2", "alts": ["R2 U R U R' U' R' U' R' U R'"], "setup": "M2 U M U2 M' U M2", "state": "UUUUUUUUURFRRRRRRRFLFFFFFFFDDDDDDDDDLRLLLLLLLBBBBBBBBB", "arrows": [[3, 5], [5, 7], [7, 3]], "view": "top"}, {"id": "PH", "name": "H perm", "group": "Edges only – chỉ đổi cạnh", "alg": "M2 U M2 U2 M2 U M2", "alts": ["M2 U' M2 U2 M2 U' M2"], "setup": "M2 U' M2 U2 M2 U' M2", "state": "UUUUUUUUURLRRRRRRRFBFFFFFFFDDDDDDDDDLRLLLLLLLBFBBBBBBB", "arrows": [[1, 7], [3, 5], [5, 3], [7, 1]], "view": "top"}, {"id": "PZ", "name": "Z perm", "group": "Edges only – chỉ đổi cạnh", "alg": "M' U M2 U M2 U M' U2 M2 (U')", "alts": ["M2' U' M2' U' M' U2 M2' U2 M' U2"], "setup": "U M2 U2 M U' M2 U' M2 U' M", "state": "UUUUUUUUURBRRRRRRRFLFFFFFFFDDDDDDDDDLFLLLLLLLBRBBBBBBB", "arrows": [[1, 5], [3, 7], [5, 1], [7, 3]], "view": "top"}, {"id": "PAa", "name": "Aa perm", "group": "Corners only – chỉ đổi góc", "alg": "x R' U R' D2 R U' R' D2 R2 x'", "alts": ["l' U R' D2 R U' R' D2 R2"], "setup": "x R2 D2 R U R' D2 R U' R x'", "state": "UUUUUUUUULRFRRRRRRFFBFFFFFFDDDDDDDDDBLLLLLLLLRBRBBBBBB", "arrows": [[0, 2], [2, 8], [8, 0]], "view": "top"}, {"id": "PAb", "name": "Ab perm", "group": "Corners only – chỉ đổi góc", "alg": "x R2 D2 R U R' D2 R U' R x'", "alts": ["x R2 D2 R U R' D2 R U' R"], "setup": "x R' U R' D2 R U' R' D2 R2 x'", "state": "UUUUUUUUUBRBRRRRRRFFRFFFFFFDDDDDDDDDRLLLLLLLLLBFBBBBBB", "arrows": [[0, 8], [2, 0], [8, 2]], "view": "top"}, {"id": "PE", "name": "E perm", "group": "Corners only – chỉ đổi góc", "alg": "x' R U' R' D R U R' D' R U R' D R U' R' D' x", "alts": [], "setup": "x' D R U R' D' R U' R' D R U' R' D' R U R' x", "state": "UUUUUUUUUBRFRRRRRRLFRFFFFFFDDDDDDDDDFLBLLLLLLRBLBBBBBB", "arrows": [[0, 6], [2, 8], [6, 0], [8, 2]], "view": "top"}, {"id": "PT", "name": "T perm", "group": "Adjacent swap – đổi góc kề", "alg": "R U R' U' R' F R2 U' R' U' R U R' F'", "alts": [], "setup": "F R U' R' U R U R2 F' R U R U' R'", "state": "UUUUUUUUUBLFRRRRRRFFRFFFFFFDDDDDDDDDLRLLLLLLLRBBBBBBBB", "arrows": [[2, 8], [3, 5], [5, 3], [8, 2]], "view": "top"}, {"id": "PF", "name": "F perm", "group": "Adjacent swap – đổi góc kề", "alg": "R' U' F' R U R' U' R' F R2 U' R' U' R U R' U R", "alts": [], "setup": "R' U' R U' R' U R U R2 F' R U R U' R' F U R", "state": "UUUUUUUUUBRFRRRRRRFBRFFFFFFDDDDDDDDDLLLLLLLLLRFBBBBBBB", "arrows": [[1, 7], [2, 8], [7, 1], [8, 2]], "view": "top"}, {"id": "PJa", "name": "Ja perm", "group": "Adjacent swap – đổi góc kề", "alg": "x R2 F R F' R U2 r' U r U2 x'", "alts": ["(U') R' U L' U2 R U' R' U2 R L U' (U)"], "setup": "x U2 r' U' r U2 R' F R' F' R2 x'", "state": "UUUUUUUUUBBFRRRRRRFFRFFFFFFDDDDDDDDDLLLLLLLLLRRBBBBBBB", "arrows": [[1, 5], [2, 8], [5, 1], [8, 2]], "view": "top"}, {"id": "PJb", "name": "Jb perm", "group": "Adjacent swap – đổi góc kề", "alg": "R U R' F' R U R' U' R' F R2 U' R' (U')", "alts": ["R U R' F' R U R' U' R' F R2 U' R' U'"], "setup": "U R U R2 F' R U R U' R' F R U' R'", "state": "UUUUUUUUUBFFRRRRRRFRRFFFFFFDDDDDDDDDLLLLLLLLLRBBBBBBBB", "arrows": [[2, 8], [5, 7], [7, 5], [8, 2]], "view": "top"}, {"id": "PRa", "name": "Ra perm", "group": "Adjacent swap – đổi góc kề", "alg": "R U' R' U' R U R D R' U' R D' R' U2 R' (U')", "alts": ["R U' R' U' R U R D R' U' R D' R' U2 R' U'"], "setup": "U R U2 R D R' U R D' R' U' R' U R U R'", "state": "UUUUUUUUUBRFRRRRRRFFRFFFFFFDDDDDDDDDLBLLLLLLLRLBBBBBBB", "arrows": [[1, 3], [2, 8], [3, 1], [8, 2]], "view": "top"}, {"id": "PRb", "name": "Rb perm", "group": "Adjacent swap – đổi góc kề", "alg": "R2 F R U R U' R' F' R U2 R' U2 R (U)", "alts": ["(U') R' U2 R U2' R' F R U R' U' R' F' R2"], "setup": "U' R' U2 R U2 R' F R U R' U' R' F' R2", "state": "UUUUUUUUUBRFRRRRRRFLRFFFFFFDDDDDDDDDLFLLLLLLLRBBBBBBBB", "arrows": [[2, 8], [3, 7], [7, 3], [8, 2]], "view": "top"}, {"id": "PV", "name": "V perm", "group": "Diagonal swap – đổi góc chéo", "alg": "R' U R' U' y R' F' R2 U' R' U R' F R F", "alts": ["R' U R' d' R' F' R2 U' R' U R' F R F"], "setup": "R' B' R' B U' B U B2 R B U R U' R", "state": "UUUUUUUUULBRRRRRRRFFBFFFFFFDDDDDDDDDRLLLLLLLLBRFBBBBBB", "arrows": [[0, 8], [1, 5], [5, 1], [8, 0]], "view": "top"}, {"id": "PY", "name": "Y perm", "group": "Diagonal swap – đổi góc chéo", "alg": "F R U' R' U' R U R' F' R U R' U' R' F R F'", "alts": [], "setup": "F R' F' R U R U' R' F R U' R' U R U R' F'", "state": "UUUUUUUUULRRRRRRRRFFBFFFFFFDDDDDDDDDRBLLLLLLLBLFBBBBBB", "arrows": [[0, 8], [1, 3], [3, 1], [8, 0]], "view": "top"}, {"id": "PNa", "name": "Na perm", "group": "Diagonal swap – đổi góc chéo", "alg": "R U R' U R U R' F' R U R' U' R' F R2 U' R' U2 R U' R'", "alts": [], "setup": "R U R' U2 R U R2 F' R U R U' R' F R U' R' U' R U' R'", "state": "UUUUUUUUURLLRRRRRRBFFFFFFFFDDDDDDDDDLRRLLLLLLFBBBBBBBB", "arrows": [[2, 6], [3, 5], [5, 3], [6, 2]], "view": "top"}, {"id": "PNb", "name": "Nb perm", "group": "Diagonal swap – đổi góc chéo", "alg": "R' U R U' R' F' U' F R U R' F R' F' R U' R", "alts": [], "setup": "R' U R' F R F' R U' R' F' U F R U R' U' R", "state": "UUUUUUUUULLRRRRRRRFFBFFFFFFDDDDDDDDDRRLLLLLLLBBFBBBBBB", "arrows": [[0, 8], [3, 5], [5, 3], [8, 0]], "view": "top"}, {"id": "PGa", "name": "Ga perm", "group": "G perms", "alg": "R2 U R' U R' U' R U' R2 U' D R' U R D'", "alts": ["R2 u R' U R' U' R u' R2 y' R' U R (U')"], "setup": "D R' U' R D' U R2 U R' U R U' R U' R2", "state": "UUUUUUUUUBLFRRRRRRFRRFFFFFFDDDDDDDDDLBLLLLLLLRFBBBBBBB", "arrows": [[1, 7], [2, 8], [3, 1], [5, 3], [7, 5], [8, 2]], "view": "top"}, {"id": "PGb", "name": "Gb perm", "group": "G perms", "alg": "R' U' R U D' R2 U R' U R U' R U' R2 D", "alts": ["(U) F' U' F R2 u R' U R U' R u' R2'"], "setup": "D' R2 U R' U R' U' R U' R2 D U' R' U R", "state": "UUUUUUUUUBFFRRRRRRFBRFFFFFFDDDDDDDDDLRLLLLLLLRLBBBBBBB", "arrows": [[1, 3], [2, 8], [3, 5], [5, 7], [7, 1], [8, 2]], "view": "top"}, {"id": "PGc", "name": "Gc perm", "group": "G perms", "alg": "R2 U' R U' R U R' U R2 U D' R U' R' D", "alts": ["R2 U' R U' R U R' U R2 D' U R U' R' D U' (U)"], "setup": "D' R U R' D U' R2 U' R U' R' U R' U R2", "state": "UUUUUUUUUBLFRRRRRRFBRFFFFFFDDDDDDDDDLFLLLLLLLRRBBBBBBB", "arrows": [[1, 5], [2, 8], [3, 7], [5, 3], [7, 1], [8, 2]], "view": "top"}, {"id": "PGd", "name": "Gd perm", "group": "G perms", "alg": "R U R' U' D R2 U' R U' R' U R' U R2 D'", "alts": ["R U R' y' R2 u' R U' R' U R' u R2 (U')"], "setup": "D R2 U' R U' R U R' U R2 D' U R U' R'", "state": "UUUUUUUUUBBFRRRRRRFLRFFFFFFDDDDDDDDDLRLLLLLLLRFBBBBBBB", "arrows": [[1, 7], [2, 8], [3, 5], [5, 1], [7, 3], [8, 2]], "view": "top"}], "cmll": [{"id": "R1", "name": "O · Adjacent swap (J-perm)", "nick": "", "group": "O – góc đã hướng đúng", "alg": "R U R' F' R U R' U' R' F R2 U' R'", "alts": [], "setup": "R U R2 F' R U R U' R' F R U' R'", "state": "UXUXXXUXURXLRRRRRRLXFFXFFXFDXDDXDDXDBXBLLLLLLFXRBXBBXB", "view": "top"}, {"id": "R2", "name": "O · Diagonal swap (Y-perm)", "nick": "", "group": "O – góc đã hướng đúng", "alg": "F R U' R' U' R U R' F' R U R' U' R' F R F'", "alts": [], "setup": "F R' F' R U R U' R' F R U' R' U R U R' F'", "state": "UXUXXXUXULXRRRRRRRFXBFXFFXFDXDDXDDXDRXLLLLLLLBXFBXBBXB", "view": "top"}, {"id": "R3", "name": "H · Columns", "nick": "", "group": "H", "alg": "R U2 R' U' R U R' U' R U' R'", "alts": [], "setup": "R U R' U R U' R' U R U2 R'", "state": "LXRXXXLXRFXBRRRRRRUXUFXFFXFDXDDXDDXDBXFLLLLLLUXUBXBBXB", "view": "top"}, {"id": "R4", "name": "H · Single column", "nick": "", "group": "H", "alg": "U F R U' R' U R U2 R' U' R U R' U' F'", "alts": [], "setup": "F U R U' R' U R U2 R' U' R U R' F' U'", "state": "RXBXXXLXBRXLRRRRRRUXUFXFFXFDXDDXDDXDFXFLLLLLLUXUBXBBXB", "view": "top"}, {"id": "R5", "name": "H · Single row", "nick": "", "group": "H", "alg": "r U' r2 D' r U' r' D r2 U r'", "alts": [], "setup": "r U' r2 D' r U r' D r2 U r'", "state": "FXFXXXRXLBXRRRRRRRUXUFXFFXFDXDDXDDXDLXBLLLLLLUXUBXBBXB", "view": "top"}, {"id": "R6", "name": "H · Rows", "nick": "", "group": "H", "alg": "F R U R' U' R U R' U' R U R' U' F'", "alts": [], "setup": "F U R U' R' U R U' R' U R U' R' F'", "state": "BXBXXXFXFLXLRRRRRRUXUFXFFXFDXDDXDDXDRXRLLLLLLUXUBXBBXB", "view": "top"}, {"id": "R7", "name": "Pi · Back row", "nick": "", "group": "Pi", "alg": "U F R U R' U' R U R' U' F'", "alts": [], "setup": "F U R U' R' U R U' R' F' U'", "state": "RXRXXXBXFLXURRRRRRUXUFXFFXFDXDDXDDXDUXLLLLLLLFXBBXBBXB", "view": "top"}, {"id": "R8", "name": "Pi · Rows", "nick": "", "group": "Pi", "alg": "r U' r2 D' r U r' D r2 U r'", "alts": [], "setup": "r U' r2 D' r U' r' D r2 U r'", "state": "FXFXXXBXBRXURRRRRRUXUFXFFXFDXDDXDDXDUXLLLLLLLLXRBXBBXB", "view": "top"}, {"id": "R9", "name": "Pi · Up slash", "nick": "", "group": "Pi", "alg": "U2 F R' F' R U2 R U' R' U R U2 R'", "alts": [], "setup": "R U2 R' U' R U R' U2 R' F R F' U2", "state": "FXLXXXLXBRXURRRRRRUXUFXFFXFDXDDXDDXDUXFLLLLLLBXRBXBBXB", "view": "top"}, {"id": "R10", "name": "Pi · X checkerboard", "nick": "", "group": "Pi", "alg": "R' F R U F U' R U R' U' F'", "alts": [], "setup": "F U R U' R' U F' U' R' F' R", "state": "RXLXXXLXRFXURRRRRRUXUFXFFXFDXDDXDDXDUXFLLLLLLBXBBXBBXB", "view": "top"}, {"id": "R11", "name": "Pi · Down slash", "nick": "", "group": "Pi", "alg": "U R U2 R' U' R U R' U2 R' F R F'", "alts": [], "setup": "F R' F' R U2 R U' R' U R U2 R' U'", "state": "BXRXXXLXBRXURRRRRRUXUFXFFXFDXDDXDDXDUXFLLLLLLFXLBXBBXB", "view": "top"}, {"id": "R12", "name": "Pi · Front row", "nick": "", "group": "Pi", "alg": "R' U' R' F R F' R U' R' U2 R", "alts": [], "setup": "R' U2 R U R' F R' F' R U R", "state": "LXRXXXBXBRXURRRRRRUXUFXFFXFDXDDXDDXDUXLLLLLLLFXFBXBBXB", "view": "top"}, {"id": "R13", "name": "U · Columns", "nick": "", "group": "U – Headlights", "alg": "R2 F U' F U F2 R2 U' R' F R", "alts": [], "setup": "R' F' R U R2 F2 U' F' U F' R2", "state": "LXRXXXUXURXBRRRRRRFXFFXFFXFDXDDXDDXDBXLLLLLLLUXUBXBBXB", "view": "top"}, {"id": "R14", "name": "U · Front row", "nick": "", "group": "U – Headlights", "alg": "U2 r U' r' U r' D' r U' r' D r", "alts": [], "setup": "r' D' r U r' D r U' r U r' U2", "state": "LXRXXXUXUFXBRRRRRRRXLFXFFXFDXDDXDDXDBXFLLLLLLUXUBXBBXB", "view": "top"}, {"id": "R15", "name": "U · Right column", "nick": "", "group": "U – Headlights", "alg": "R2 D' R U2 R' D R U2 R", "alts": [], "setup": "R' U2 R' D' R U2 R' D R2", "state": "RXBXXXUXUBXLRRRRRRFXRFXFFXFDXDDXDDXDFXLLLLLLLUXUBXBBXB", "view": "top"}, {"id": "R16", "name": "U · Back row", "nick": "", "group": "U – Headlights", "alg": "U' F R2 D R' U R D' R2 U' F'", "alts": [], "setup": "F U R2 D R' U' R D' R2 F' U", "state": "BXBXXXUXURXLRRRRRRFXFFXFFXFDXDDXDDXDRXLLLLLLLUXUBXBBXB", "view": "top"}, {"id": "R17", "name": "U · Left column", "nick": "", "group": "U – Headlights", "alg": "U2 R2 D R' U2 R D' R' U2 R'", "alts": [], "setup": "R U2 R D R' U2 R D' R2 U2", "state": "FXRXXXUXULXBRRRRRRRXBFXFFXFDXDDXDDXDLXFLLLLLLUXUBXBBXB", "view": "top"}, {"id": "R18", "name": "U · Rows", "nick": "", "group": "U – Headlights", "alg": "U' F R U R' U' F'", "alts": [], "setup": "F U R U' R' F' U", "state": "RXRXXXUXULXBRRRRRRFXBFXFFXFDXDDXDDXDFXLLLLLLLUXUBXBBXB", "view": "top"}, {"id": "R19", "name": "T · Back row", "nick": "", "group": "T – Chameleon", "alg": "F R' F R2 U' R' U' R U R' F2", "alts": [], "setup": "F2 R U' R' U R U R2 F' R F'", "state": "LXLXXXUXUBXURRRRRRRXRFXFFXFDXDDXDDXDUXFLLLLLLBXFBXBBXB", "view": "top"}, {"id": "R20", "name": "T · Rows", "nick": "", "group": "T – Chameleon", "alg": "r' D' r U r' D r U' r U r'", "alts": [], "setup": "r U' r' U r' D' r U' r' D r", "state": "FXFXXXUXUBXURRRRRRLXRFXFFXFDXDDXDDXDUXBLLLLLLLXRBXBBXB", "view": "top"}, {"id": "R21", "name": "T · Up slash", "nick": "", "group": "T – Chameleon", "alg": "U' R U R' U' R' F R F'", "alts": [], "setup": "F R' F' R U R U' R' U", "state": "RXFXXXUXULXURRRRRRRXBFXFFXFDXDDXDDXDUXFLLLLLLLXBBXBBXB", "view": "top"}, {"id": "R22", "name": "T · X checkerboard", "nick": "", "group": "T – Chameleon", "alg": "r' U r U2 R2 F R F' R", "alts": [], "setup": "R' F R' F' R2 U2 r' U' r", "state": "LXRXXXUXULXURRRRRRBXBFXFFXFDXDDXDDXDUXRLLLLLLFXFBXBBXB", "view": "top"}, {"id": "R23", "name": "T · Down slash", "nick": "", "group": "T – Chameleon", "alg": "U L' U' L U L F' L' F", "alts": [], "setup": "F' L F L' U' L' U L U'", "state": "FXLXXXUXUFXURRRRRRBXLFXFFXFDXDDXDDXDUXRLLLLLLBXRBXBBXB", "view": "top"}, {"id": "R24", "name": "T · Front row", "nick": "", "group": "T – Chameleon", "alg": "U2 r2 D' r U r' D r2 U' r' U' r", "alts": [], "setup": "r' U r U r2 D' r U' r' D r2 U2", "state": "FXBXXXUXULXURRRRRRFXBFXFFXFDXDDXDDXDUXLLLLLLLRXRBXBBXB", "view": "top"}, {"id": "R25", "name": "S · Left column", "nick": "", "group": "S – Sune", "alg": "R U R' U R U2 R'", "alts": [], "setup": "R U2 R' U' R U' R'", "state": "RXFXXXUXLBXURRRRRRBXUFXFFXFDXDDXDDXDFXRLLLLLLLXUBXBBXB", "view": "top"}, {"id": "R26", "name": "S · Down slash", "nick": "", "group": "S – Sune", "alg": "R U R' U' R' F R F' R U R' U R U2 R'", "alts": [], "setup": "R U2 R' U' R U' R' F R' F' R U R U' R'", "state": "BXRXXXUXLBXURRRRRRFXUFXFFXFDXDDXDDXDRXLLLLLLLFXUBXBBXB", "view": "top"}, {"id": "R27", "name": "S · X checkerboard", "nick": "", "group": "S – Sune", "alg": "R U' L' U R' U' L", "alts": [], "setup": "L' U R U' L U R'", "state": "BXFXXXUXLBXURRRRRRRXUFXFFXFDXDDXDDXDRXFLLLLLLLXUBXBBXB", "view": "top"}, {"id": "R28", "name": "S · Up slash", "nick": "", "group": "S – Sune", "alg": "L' U2 L U2 L F' L' F", "alts": [], "setup": "F' L F L' U2 L' U2 L", "state": "LXFXXXUXBRXURRRRRRRXUFXFFXFDXDDXDDXDBXFLLLLLLLXUBXBBXB", "view": "top"}, {"id": "R29", "name": "S · Columns", "nick": "", "group": "S – Sune", "alg": "F R' F' R U2 R U2 R'", "alts": [], "setup": "R U2 R' U2 R' F R F'", "state": "FXBXXXUXLBXURRRRRRRXUFXFFXFDXDDXDDXDLXFLLLLLLRXUBXBBXB", "view": "top"}, {"id": "R30", "name": "S · Right column", "nick": "", "group": "S – Sune", "alg": "U2 R U R' U R' F R F' R U2 R'", "alts": [], "setup": "R U2 R' F R' F' R U' R U' R' U2", "state": "FXRXXXUXBRXURRRRRRLXUFXFFXFDXDDXDDXDLXBLLLLLLFXUBXBBXB", "view": "top"}, {"id": "R31", "name": "As · Right column", "nick": "", "group": "As – Antisune", "alg": "U2 R' U' R U' R' U2 R", "alts": [], "setup": "R' U2 R U R' U R U2", "state": "BXRXXXLXURXBRRRRRRUXFFXFFXFDXDDXDDXDUXFLLLLLLUXLBXBBXB", "view": "top"}, {"id": "R32", "name": "As · Up slash", "nick": "", "group": "As – Antisune", "alg": "R2 D R' U R D' R' U R' U' R U' R'", "alts": [], "setup": "R U R' U R U' R D R' U' R D' R2", "state": "LXBXXXRXURXLRRRRRRUXFFXFFXFDXDDXDDXDUXBLLLLLLUXFBXBBXB", "view": "top"}, {"id": "R33", "name": "As · Columns", "nick": "", "group": "As – Antisune", "alg": "F' L F L' U2 L' U2 L", "alts": [], "setup": "L' U2 L U2 L F' L' F", "state": "BXFXXXRXUFXRRRRRRRUXLFXFFXFDXDDXDDXDUXBLLLLLLUXLBXBBXB", "view": "top"}, {"id": "R34", "name": "As · Down slash", "nick": "", "group": "As – Antisune", "alg": "R U2 R' U2 R' F R F'", "alts": [], "setup": "F R' F' R U2 R U2 R'", "state": "FXRXXXBXUFXBRRRRRRUXLFXFFXFDXDDXDDXDUXLLLLLLLUXRBXBBXB", "view": "top"}, {"id": "R35", "name": "As · X checkerboard", "nick": "", "group": "As – Antisune", "alg": "L' U R U' L U R'", "alts": [], "setup": "R U' L' U R' U' L", "state": "FXBXXXRXUFXLRRRRRRUXLFXFFXFDXDDXDDXDUXBLLLLLLUXRBXBBXB", "view": "top"}, {"id": "R36", "name": "As · Left column", "nick": "", "group": "As – Antisune", "alg": "U R' U' R U' R' U R' F R F' U R", "alts": [], "setup": "R' U' F R' F' R U' R U R' U R U'", "state": "FXRXXXLXULXBRRRRRRUXBFXFFXFDXDDXDDXDUXFLLLLLLUXRBXBBXB", "view": "top"}, {"id": "R37", "name": "L · Adjacent row", "nick": "", "group": "L – Bowtie", "alg": "U2 R U2 R' U' R U R' U' R U R' U' R U' R'", "alts": [], "setup": "R U R' U R U' R' U R U' R' U R U2 R' U2", "state": "UXBXXXLXURXURRRRRRUXFFXFFXFDXDDXDDXDLXFLLLLLLRXBBXBBXB", "view": "top"}, {"id": "R38", "name": "L · Opposite row", "nick": "", "group": "L – Bowtie", "alg": "F R U' R' U' R U R' F'", "alts": [], "setup": "F R U' R' U R U R' F'", "state": "UXFXXXBXUBXURRRRRRUXRFXFFXFDXDDXDDXDRXLLLLLLLLXFBXBBXB", "view": "top"}, {"id": "R39", "name": "L · Opposite slash", "nick": "", "group": "L – Bowtie", "alg": "U' R' U2 R' D' R U2 R' D R2", "alts": [], "setup": "R2 D' R U2 R' D R U2 R U", "state": "UXBXXXBXURXURRRRRRUXFFXFFXFDXDDXDDXDFXLLLLLLLRXLBXBBXB", "view": "top"}, {"id": "R40", "name": "L · Adjacent slash", "nick": "", "group": "L – Bowtie", "alg": "R U2 R D R' U2 R D' R2", "alts": [], "setup": "R2 D R' U2 R D' R' U2 R'", "state": "UXFXXXFXUBXURRRRRRUXRFXFFXFDXDDXDDXDLXRLLLLLLLXBBXBBXB", "view": "top"}, {"id": "R41", "name": "L · Opposite column", "nick": "", "group": "L – Bowtie", "alg": "F R' F' R U R U' R'", "alts": [], "setup": "R U R' U' R' F R F'", "state": "UXFXXXBXURXURRRRRRUXFFXFFXFDXDDXDDXDBXLLLLLLLLXRBXBBXB", "view": "top"}, {"id": "R42", "name": "L · Adjacent column", "nick": "", "group": "L – Bowtie", "alg": "R U2 R2 F R F' R U2 R'", "alts": [], "setup": "R U2 R' F R' F' R2 U2 R'", "state": "UXRXXXBXUBXURRRRRRUXRFXFFXFDXDDXDDXDFXLLLLLLLFXLBXBBXB", "view": "top"}]};
+
+const FACES = "URFDLB";
+const NORM = {U:[0,1,0],D:[0,-1,0],R:[1,0,0],L:[-1,0,0],F:[0,0,1],B:[0,0,-1]};
+function faceCoords(f){const o=[];for(let r=0;r<3;r++)for(let c=0;c<3;c++){const a=c-1,b=1-r;let p;
+ if(f==='U')p=[a,1,-b];else if(f==='D')p=[a,-1,b];else if(f==='F')p=[a,b,1];else if(f==='B')p=[-a,b,-1];else if(f==='R')p=[1,b,-a];else p=[-1,b,a];o.push(p);}return o;}
+const ST=[];for(const f of FACES)for(const p of faceCoords(f))ST.push([p,NORM[f]]);
+const key=(p,n)=>p.join(',')+'|'+n.join(',');
+const IDX={};ST.forEach((s,i)=>IDX[key(s[0],s[1])]=i);
+function rot(v,ax,q){let[x,y,z]=v;q=((q%4)+4)%4;for(let i=0;i<q;i++){if(ax===0)[x,y,z]=[x,-z,y];else if(ax===1)[x,y,z]=[z,y,-x];else[x,y,z]=[-y,x,z];}return[x,y,z];}
+const BASE={R:[0,[1],-1],L:[0,[-1],1],U:[1,[1],-1],D:[1,[-1],1],F:[2,[1],-1],B:[2,[-1],1],M:[0,[0],1],E:[1,[0],1],S:[2,[0],-1],
+ x:[0,[-1,0,1],-1],y:[1,[-1,0,1],-1],z:[2,[-1,0,1],-1],r:[0,[0,1],-1],l:[0,[-1,0],1],u:[1,[0,1],-1],d:[1,[-1,0],1],f:[2,[0,1],-1],b:[2,[-1,0],1]};
+const PERM={};
+for(const k in BASE){const[ax,ly,q]=BASE[k];for(const n of[1,2,3]){const P=[];ST.forEach(([p,nn],i)=>{P[i]=ly.includes(p[ax])?IDX[key(rot(p,ax,q*n),rot(nn,ax,q*n))]:i;});PERM[k+n]=P;}}
+const TOK=/([URFDLBMESxyzrlufdb])(w?)(2?)('?)(2?)/g;
+function tokens(alg){const out=[];const s=alg.replace(/[’]/g,"'");let m;TOK.lastIndex=0;while((m=TOK.exec(s))){let b=m[1];if(m[2])b=b.toLowerCase();let n=(m[3]||m[5])?2:1;if(m[4]&&n===1)n=3;out.push({b,n,t:m[0]});}return out;}
+const SOLVED=[...Array(54).keys()];
+function applyTok(st,t){const P=PERM[t.b+t.n];const o=new Array(54);for(let i=0;i<54;i++)o[P[i]]=st[i];return o;}
+function applyAlg(st,alg){for(const t of tokens(alg))st=applyTok(st,t);return st;}
+const colorsOf=st=>st.map(h=>FACES[Math.floor(h/9)]).join('');
+
+/* ================= drawing ================= */
+const COL={U:'#FFD500',D:'#FFFFFF',F:'#00A651',B:'#0051BA',R:'#FF6A00',L:'#C41E3A',X:'#CDD0D5'};
+const STROKE='#1d1f24';
+function fc(s,f,k){return s["URFDLB".indexOf(f)*9+k];}
+function svgTop(s,arrows,size=118){
+  const u=size/4.2, g=u*0.6, o=(size-3*u)/2, th=u*0.32, gap=u*0.06;
+  let h=`<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">`;
+  for(let r=0;r<3;r++)for(let c=0;c<3;c++){h+=`<rect x="${o+c*u+gap}" y="${o+r*u+gap}" width="${u-2*gap}" height="${u-2*gap}" rx="${u*.12}" fill="${COL[fc(s,'U',r*3+c)]}" stroke="${STROKE}" stroke-width="1"/>`;}
+  const side=(x,y,w,hh,col)=>`<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="${th*.3}" fill="${COL[col]}" stroke="${STROKE}" stroke-width="0.8"/>`;
+  const B=[fc(s,'B',2),fc(s,'B',1),fc(s,'B',0)],F=[fc(s,'F',0),fc(s,'F',1),fc(s,'F',2)],
+        L=[fc(s,'L',0),fc(s,'L',1),fc(s,'L',2)],R=[fc(s,'R',2),fc(s,'R',1),fc(s,'R',0)];
+  for(let i=0;i<3;i++){
+    h+=side(o+i*u+gap*2,o-th-gap*2,u-gap*4,th,B[i]);
+    h+=side(o+i*u+gap*2,o+3*u+gap*2,u-gap*4,th,F[i]);
+    h+=side(o-th-gap*2,o+i*u+gap*2,th,u-gap*4,L[i]);
+    h+=side(o+3*u+gap*2,o+i*u+gap*2,th,u-gap*4,R[i]);
+  }
+  if(arrows&&arrows.length){
+    const cen=k=>[o+(k%3)*u+u/2,o+Math.floor(k/3)*u+u/2];
+    const pairs=new Set(arrows.map(a=>a.join('-')));
+    const done=new Set();
+    h+=`<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="${u*.42}" markerHeight="${u*.42}" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#111"/></marker></defs>`;
+    for(const[a,b] of arrows){
+      if(done.has(a+'-'+b))continue;
+      const two=pairs.has(b+'-'+a); if(two)done.add(b+'-'+a);
+      let[x1,y1]=cen(a),[x2,y2]=cen(b);const dx=x2-x1,dy=y2-y1,L2=Math.hypot(dx,dy),sh=u*.26;
+      x1+=dx/L2*sh;y1+=dy/L2*sh;x2-=dx/L2*sh;y2-=dy/L2*sh;
+      h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#111" stroke-width="${u*.075}" stroke-linecap="round" marker-end="url(#ah)" ${two?'marker-start="url(#ah)"':''}/>`;
+    }
+  }
+  return h+'</svg>';
+}
+function svgIso(s,size=118){
+  const S=size/6.3, cx=size/2, cy=size/2+S*0.05;
+  const P=([x,y,z])=>[cx+(x-z)*0.866*S, cy+(-y+(x+z)*0.5)*S];
+  let h=`<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">`;
+  for(const f of ['U','F','R']){
+    const n=NORM[f];const ax=n.findIndex(v=>v!==0);const t=[0,1,2].filter(i=>i!==ax);
+    faceCoords(f).forEach((p,k)=>{
+      const c=p.map((v,i)=>v+n[i]*0.5);
+      const corner=(a,b)=>{const q=[...c];q[t[0]]+=a*0.46;q[t[1]]+=b*0.46;return P(q);};
+      const pts=[corner(-1,-1),corner(1,-1),corner(1,1),corner(-1,1)].map(q=>q.map(v=>v.toFixed(2)).join(',')).join(' ');
+      h+=`<polygon points="${pts}" fill="${COL[fc(s,f,k)]}" stroke="${STROKE}" stroke-width="1" stroke-linejoin="round"/>`;
+    });
+  }
+  return h+'</svg>';
+}
+function svgNet(s,size=118){
+  const u=size/12.4, o=size*0.012;
+  let h=`<svg viewBox="0 0 ${size} ${size*0.76}" width="${size}" height="${size*0.76}" xmlns="http://www.w3.org/2000/svg">`;
+  const pos={U:[3,0],L:[0,3],F:[3,3],R:[6,3],B:[9,3],D:[3,6]};
+  for(const f in pos){const[X,Y]=pos[f];for(let k=0;k<9;k++){const r=Math.floor(k/3),c=k%3;
+    h+=`<rect x="${o+(X+c)*u}" y="${o+(Y+r)*u}" width="${u*0.92}" height="${u*0.92}" rx="${u*.15}" fill="${COL[fc(s,f,k)]}" stroke="${STROKE}" stroke-width="0.7"/>`;}}
+  return h+'</svg>';
+}
+function caseSVG(c,size){
+  if(c.view==='top')return svgTop(c.state,c.arrows,size);
+  if(c.view==='iso')return svgIso(c.state,size);
+  return svgNet(c.state,size);
+}
+
+
+// Two-phase (Kociemba) solver used to build random-state scrambles.
+// Written as one function so it can run inside a Web Worker (blob URL) or in node for testing.
+function TWOPHASE(){
+  const N_TWIST=2187,N_FLIP=2048,N_SLICE=495,N_CP=40320,N_EP8=40320,N_SP=24;
+  // cubie order: corners URF UFL ULB UBR DFR DLF DBL DRB ; edges UR UF UL UB DR DF DL DB FR FL BL BR
+  const MOVEDEF={
+    U:{cp:[3,0,1,2,4,5,6,7],co:[0,0,0,0,0,0,0,0],ep:[3,0,1,2,4,5,6,7,8,9,10,11],eo:[0,0,0,0,0,0,0,0,0,0,0,0]},
+    R:{cp:[4,1,2,0,7,5,6,3],co:[2,0,0,1,1,0,0,2],ep:[8,1,2,3,11,5,6,7,4,9,10,0],eo:[0,0,0,0,0,0,0,0,0,0,0,0]},
+    F:{cp:[1,5,2,3,0,4,6,7],co:[1,2,0,0,2,1,0,0],ep:[0,9,2,3,4,8,6,7,1,5,10,11],eo:[0,1,0,0,0,1,0,0,1,1,0,0]},
+    D:{cp:[0,1,2,3,5,6,7,4],co:[0,0,0,0,0,0,0,0],ep:[0,1,2,3,5,6,7,4,8,9,10,11],eo:[0,0,0,0,0,0,0,0,0,0,0,0]},
+    L:{cp:[0,2,6,3,4,1,5,7],co:[0,1,2,0,0,2,1,0],ep:[0,1,10,3,4,5,9,7,8,2,6,11],eo:[0,0,0,0,0,0,0,0,0,0,0,0]},
+    B:{cp:[0,1,3,7,4,5,2,6],co:[0,0,1,2,0,0,2,1],ep:[0,1,2,11,4,5,6,10,8,9,3,7],eo:[0,0,0,1,0,0,0,1,0,0,1,1]}};
+  const FACES='URFDLB';
+  const solved=()=>({cp:[0,1,2,3,4,5,6,7],co:[0,0,0,0,0,0,0,0],ep:[0,1,2,3,4,5,6,7,8,9,10,11],eo:[0,0,0,0,0,0,0,0,0,0,0,0]});
+  function mul(a,b){const r={cp:[],co:[],ep:[],eo:[]};for(let i=0;i<8;i++){r.cp[i]=a.cp[b.cp[i]];r.co[i]=(a.co[b.cp[i]]+b.co[i])%3;}for(let i=0;i<12;i++){r.ep[i]=a.ep[b.ep[i]];r.eo[i]=(a.eo[b.ep[i]]+b.eo[i])%2;}return r;}
+  // 18 moves: face*3 + (0:quarter,1:half,2:prime)
+  const MV=[];for(let f=0;f<6;f++){let c=MOVEDEF[FACES[f]];const m1=c,m2=mul(c,c),m3=mul(m2,c);MV.push(m1,m2,m3);}
+  const C=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=0;i<k;i++)r=r*(n-i)/(i+1);return Math.round(r);};
+  // coordinates
+  const getTwist=c=>{let t=0;for(let i=0;i<7;i++)t=t*3+c.co[i];return t;};
+  function setTwist(c,t){let s=0;for(let i=6;i>=0;i--){c.co[i]=t%3;s+=c.co[i];t=Math.floor(t/3);}c.co[7]=(3-s%3)%3;}
+  const getFlip=c=>{let t=0;for(let i=0;i<11;i++)t=t*2+c.eo[i];return t;};
+  function setFlip(c,t){let s=0;for(let i=10;i>=0;i--){c.eo[i]=t&1;s+=c.eo[i];t>>=1;}c.eo[11]=s%2;}
+  function getSlice(c){let s=0,x=0;for(let j=11;j>=0;j--){if(c.ep[j]>=8){s+=C(11-j,x+1);x++;}}return s;}
+  function setSlice(c,idx){const ep=new Array(12).fill(-1);let x=3;for(let j=0;j<12;j++){if(idx-C(11-j,x+1)>=0&&x>=0){ep[j]=8+(3-x);idx-=C(11-j,x+1);x--;}}
+    // the loop above follows getSlice in reverse; fill rest
+    let o=0;for(let j=0;j<12;j++)if(ep[j]<0)ep[j]=o++;c.ep=ep;}
+  function rank(p){const n=p.length;let r=0;for(let i=0;i<n;i++){let s=0;for(let j=i+1;j<n;j++)if(p[j]<p[i])s++;r=r*(n-i)+s;}return r;}
+  function unrank(r,n){const p=new Array(n);const f=[];let x=r;for(let i=n-1;i>=0;i--){f[i]=x%(n-i);x=Math.floor(x/(n-i));}
+    const avail=[];for(let i=0;i<n;i++)avail.push(i);for(let i=0;i<n;i++){p[i]=avail.splice(f[i],1)[0];}return p;}
+  const getCP=c=>rank(c.cp), getEP8=c=>rank(c.ep.slice(0,8)), getSP=c=>rank(c.ep.slice(8).map(e=>e-8));
+  // move tables
+  function table(n,setter,getter,moves){const T=new Int32Array(n*moves.length);for(let i=0;i<n;i++){const c=solved();setter(c,i);for(let m=0;m<moves.length;m++)T[i*moves.length+m]=getter(mul(c,MV[moves[m]]));}return T;}
+  const ALL=[...Array(18).keys()];
+  const P2=[0,1,2,9,10,11,4,7,13,16]; // U U2 U' D D2 D' R2 F2 L2 B2
+  const twistM=table(N_TWIST,setTwist,getTwist,ALL);
+  const flipM=table(N_FLIP,setFlip,getFlip,ALL);
+  const sliceM=table(N_SLICE,setSlice,getSlice,ALL);
+  const cpM=table(N_CP,(c,i)=>{c.cp=unrank(i,8);},getCP,P2);
+  const ep8M=table(N_EP8,(c,i)=>{c.ep=[...unrank(i,8),8,9,10,11];},getEP8,P2);
+  const spM=table(N_SP,(c,i)=>{c.ep=[0,1,2,3,4,5,6,7,...unrank(i,4).map(x=>x+8)];},getSP,P2);
+  // pruning tables (BFS)
+  function prune(nA,nB,mA,mB,nm,start){const P=new Int8Array(nA*nB).fill(-1);P[start]=0;let done=1,d=0;
+    while(done<nA*nB){let any=false;for(let i=0;i<nA*nB;i++){if(P[i]!==d)continue;const a=Math.floor(i/nB),b=i%nB;
+      for(let m=0;m<nm;m++){const j=mA[a*nm+m]*nB+mB[b*nm+m];if(P[j]<0){P[j]=d+1;done++;any=true;}}}d++;if(!any)break;}return P;}
+  const solvedSlice=getSlice(solved());
+  const pTw=prune(N_SLICE,N_TWIST,sliceM,twistM,18,solvedSlice*N_TWIST);
+  const pFl=prune(N_SLICE,N_FLIP,sliceM,flipM,18,solvedSlice*N_FLIP);
+  const pCP=prune(N_SP,N_CP,spM,cpM,10,0);
+  const pEP=prune(N_SP,N_EP8,spM,ep8M,10,0);
+  const same=(a,b)=>a===b||(a%3===b%3&&a>b&&false);
+  function okNext(prev,f){ // prev face, f face indexes 0..5 ; skip same face, and opposite faces in fixed order
+    if(prev<0)return true;if(prev===f)return false;if(prev%3===f%3&&prev>f)return false;return true;}
+  let sol1=[],sol2=[],cube0=null,maxTotal=23,deadline=0;
+  function phase2(cp,ep,sp,depth,prevFace){
+    if(depth===0)return cp===0&&ep===0&&sp===0;
+    if(Math.max(pCP[sp*N_CP+cp],pEP[sp*N_EP8+ep])>depth)return false;
+    for(let k=0;k<10;k++){const m=P2[k],f=Math.floor(m/3);if(!okNext(prevFace,f))continue;
+      sol2.push(m);if(phase2(cpM[cp*10+k],ep8M[ep*10+k],spM[sp*10+k],depth-1,f))return true;sol2.pop();}
+    return false;}
+  function startPhase2(){let c=cube0;for(const m of sol1)c=mul(c,MV[m]);const cp=getCP(c),ep=getEP8(c),sp=getSP(c);
+    const lastFace=sol1.length?Math.floor(sol1[sol1.length-1]/3):-1;
+    for(let d=0;d<=maxTotal-sol1.length;d++){sol2=[];if(phase2(cp,ep,sp,d,lastFace))return true;}return false;}
+  function phase1(tw,fl,sl,depth,prevFace){
+    if(depth===0){if(tw===0&&fl===0&&sl===solvedSlice){
+        // avoid trivially continuing with a phase-2 move at the end of phase 1
+        if(sol1.length){const l=sol1[sol1.length-1],f=Math.floor(l/3);if((f===0||f===3)||l%3===1)return false;}
+        return startPhase2();}return false;}
+    if(Math.max(pTw[sl*N_TWIST+tw],pFl[sl*N_FLIP+fl])>depth)return false;
+    for(let m=0;m<18;m++){const f=Math.floor(m/3);if(!okNext(prevFace,f))continue;
+      sol1.push(m);if(phase1(twistM[tw*18+m],flipM[fl*18+m],sliceM[sl*18+m],depth-1,f))return true;sol1.pop();}
+    return false;}
+  function solve(c){cube0=c;const tw=getTwist(c),fl=getFlip(c),sl=getSlice(c);
+    if(tw===0&&fl===0&&sl===solvedSlice){sol1=[];if(startPhase2())return sol2.slice();}
+    for(let d=1;d<=20;d++){sol1=[];if(phase1(tw,fl,sl,d,-1))return sol1.concat(sol2);}return null;}
+  function parity(p){let s=0;for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++)if(p[j]<p[i])s++;return s%2;}
+  function randomCube(rnd){const c=solved();
+    c.cp=unrank(Math.floor(rnd()*N_CP),8);
+    let ep;do{ep=unrank(Math.floor(rnd()*479001600),12);}while(parity(ep)!==parity(c.cp));c.ep=ep;
+    setTwist(c,Math.floor(rnd()*N_TWIST));setFlip(c,Math.floor(rnd()*N_FLIP));return c;}
+  const NAMES=['','2',"'"];
+  function toStr(sol){return sol.map(m=>FACES[Math.floor(m/3)]+NAMES[m%3]).join(' ');}
+  function invert(sol){return sol.slice().reverse().map(m=>Math.floor(m/3)*3+(2-m%3));}
+  function scramble(rnd){rnd=rnd||Math.random;for(;;){const c=randomCube(rnd);const s=solve(c);if(s&&s.length>=2){
+        // verify: applying solution to the random cube must give solved
+        let x=c;for(const m of s)x=mul(x,MV[m]);const ok=x.cp.every((v,i)=>v===i)&&x.ep.every((v,i)=>v===i)&&x.co.every(v=>v===0)&&x.eo.every(v=>v===0);
+        if(ok)return toStr(invert(s));}}}
+  return{scramble,solve,randomCube,mul,MV,toStr,invert,solved};
+}
+
+
+
+/* ================= storage: account (db) + local fallback ================= */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d;}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+let DAYS=store.get('cfop-days',{});
+let STATUS=store.get('cfop-status',{});
+let SESS=store.get('cfop-sessions',{list:[{id:'s1',name:'Phiên 1'}]});
+let CFG=Object.assign({insp:false,hold:300,upd:'real',img:true},store.get('cfop-timercfg2',{}));
+let CUR=store.get('cfop-cursess','s1');
+let DB=null,UID=null,SYNC='local',firstSync=true;
+const chains={};
+function writeDoc(id,data){if(!DB||!UID)return;chains[id]=(chains[id]||Promise.resolve()).then(()=>DB.collection('data/users/'+UID).doc(id).set(data)).catch(e=>{if(e&&e.code==='quota_exceeded')toast('Bộ nhớ tài khoản đầy — chỉ lưu trên trình duyệt');else if(e&&e.code==='invalid_argument'){SYNC='local';renderMeta();}});}
+const dayKey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function day(k){return DAYS[k]||(DAYS[k]={solves:[],drills:0});}
+function saveDay(k){store.set('cfop-days',DAYS);const d=DAYS[k]||{solves:[],drills:0};writeDoc('d-'+k,{date:k,solves:d.solves,drills:d.drills||0});}
+function saveStatus(){store.set('cfop-status',STATUS);writeDoc('status',{map:STATUS});}
+function saveSess(){store.set('cfop-sessions',SESS);writeDoc('sessions',SESS);}
+const mergeSolves=(a,b)=>{const m=new Map();[...a,...b].forEach(s=>m.set(s.at,s));return[...m.values()].sort((x,y)=>x.at-y.at);};
+async function connect(){
+  try{
+    if(!window.claude||!claude.use)return;
+    const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)return;
+    const id=await user.id();if(!id)return;DB=db;UID=id;
+    const t=setTimeout(()=>{if(SYNC!=='db'){SYNC='wait';renderMeta();}},10000);
+    DB.collection('data/users/'+UID).onSnapshot(snap=>{
+      if(snap.metadata.fromCache&&firstSync)return;clearTimeout(t);
+      const rem={};let rs=null,rss=null;
+      snap.docs.forEach(d=>{const v=d.data();if(d.id==='status')rs=v.map||{};else if(d.id==='sessions')rss=v;else if(d.id.startsWith('d-')&&v.date)rem[v.date]={solves:v.solves||[],drills:v.drills||0};});
+      if(firstSync){firstSync=false;
+        const keys=new Set([...Object.keys(rem),...Object.keys(DAYS)]);const merged={};
+        keys.forEach(k=>{const a=rem[k]||{solves:[],drills:0},b=DAYS[k]||{solves:[],drills:0};merged[k]={solves:mergeSolves(a.solves,b.solves),drills:Math.max(a.drills||0,b.drills||0)};});
+        const changed=Object.keys(merged).filter(k=>JSON.stringify(merged[k])!==JSON.stringify(rem[k]));
+        DAYS=merged;changed.forEach(saveDay);
+        const st=Object.assign({},STATUS,rs||{});STATUS=st;if(JSON.stringify(st)!==JSON.stringify(rs||{}))saveStatus();else store.set('cfop-status',STATUS);
+        if(rss&&rss.list){const ids=new Set(rss.list.map(s=>s.id));SESS={list:[...rss.list,...SESS.list.filter(s=>!ids.has(s.id))]};}
+        saveSess();
+      }else{DAYS=rem;if(rs)STATUS=rs;if(rss&&rss.list)SESS=rss;store.set('cfop-days',DAYS);store.set('cfop-status',STATUS);store.set('cfop-sessions',SESS);}
+      SYNC='db';if(!busy())render(true);else renderMeta();
+    },()=>{clearTimeout(t);SYNC='local';renderMeta();});
+  }catch(e){}
+}
+
+/* ================= stats ================= */
+const eff=s=>s.pen==='dnf'?Infinity:s.ms+(s.pen==='+2'?2000:0);
+const fmt=ms=>ms===Infinity?'DNF':ms==null||isNaN(ms)?'–':ms>=60000?Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(2).padStart(5,'0'):(ms/1000).toFixed(2);
+function aoArr(arr,n){if(arr.length<n)return null;const v=arr.slice(-n).map(eff).sort((a,b)=>a-b);const k=Math.ceil(n*0.05);const mid=v.slice(k,n-k);if(mid.some(x=>x===Infinity))return Infinity;return mid.reduce((a,b)=>a+b,0)/mid.length;}
+function dayStats(k){const s=(DAYS[k]||{}).solves||[];const ok=s.map(eff).filter(x=>x!==Infinity);return{n:s.length,mean:ok.length?ok.reduce((a,b)=>a+b,0)/ok.length:null,best:ok.length?Math.min(...ok):null};}
+const active=k=>{const d=DAYS[k];return d&&((d.solves||[]).length+(d.drills||0))>0;};
+function shift(k,n){const[y,m,d]=k.split('-').map(Number);return dayKey(new Date(y,m-1,d+n));}
+function streak(){const t=dayKey();let k=active(t)?t:shift(t,-1),c=0;while(active(k)){c++;k=shift(k,-1);}return c;}
+function longest(){const ks=Object.keys(DAYS).filter(active).sort();let b=0,c=0,p=null;ks.forEach(k=>{c=p&&shift(p,1)===k?c+1:1;b=Math.max(b,c);p=k;});return b;}
+function sessSolves(id){const out=[];Object.keys(DAYS).forEach(k=>(DAYS[k].solves||[]).forEach(s=>{if((s.ss||'s1')===id)out.push(s);}));return out.sort((a,b)=>a.at-b.at);}
+
+/* ================= common UI ================= */
+const ALL=[...DATA.cross,...DATA.f2l,...DATA.oll,...DATA.pll,...DATA.cmll];
+const BYID=Object.fromEntries(ALL.map(c=>[c.id,c]));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1400);}
+function copy(txt){try{navigator.clipboard.writeText(txt).then(()=>toast('Đã copy'),()=>toast(txt));}catch(e){toast(txt);}}
+const VIEWS={home:['Trang chủ'],streak:['Chuỗi','home'],solve:['Cách giải','home'],cfop:['CFOP','solve'],roux:['Roux','solve'],
+ cross:['Cross','cfop'],f2l:['F2L','cfop'],oll:['OLL','cfop'],pll:['PLL','cfop'],tricks:['Kỹ thuật nâng cao','cfop'],cmll:['CMLL','roux'],
+ timer:['Bấm giờ','home'],practice:['Luyện tập','home'],notation:['Ký hiệu & Finger trick','home']};
+let view=(location.hash||'').slice(1);if(!VIEWS[view])view='home';
+let filt='all',q='';
+const STL=['Chưa học','Đang học','Đã thuộc'];
+function go(v){if(view==='timer')leaveTimer();view=v;filt='all';q='';try{history.replaceState(null,'','#'+v);}catch(e){}render();window.scrollTo(0,0);}
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS[v]&&v!==view)go(v);});
+$('home').onclick=()=>go('home');
+const busy=()=>TM.state!=='idle'||PR.run;
+function renderMeta(){const sy={db:'Đồng bộ theo tài khoản',wait:'Đang chờ lưu trữ…',local:'Lưu trên trình duyệt này'}[SYNC];$('meta').textContent=sy;}
+function renderCrumbs(){const path=[];let v=view;while(v){path.unshift(v);v=VIEWS[v][1];}
+  $('crumbs').innerHTML=view==='home'?'':path.map((p,i)=>i===path.length-1?`<b>${VIEWS[p][0]}</b>`:`<button data-go="${p}">${VIEWS[p][0]}</button><span>›</span>`).join('');
+  $('crumbs').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));}
+
+/* ---------- home ---------- */
+const ICON={
+ solve:`<svg class="ic" viewBox="0 0 64 64">${[0,1,2].map(r=>[0,1,2].map(c=>`<rect x="${4+c*19}" y="${4+r*19}" width="17" height="17" rx="4" fill="${['#FFD500','#00A651','#FFD500','#C41E3A','#FFD500','#FF6A00','#FFD500','#0051BA','#FFD500'][r*3+c]}"/>`).join('')).join('')}</svg>`,
+ timer:`<svg class="ic" viewBox="0 0 64 64"><circle cx="32" cy="36" r="24" fill="none" stroke="currentColor" stroke-width="5"/><rect x="26" y="4" width="12" height="7" rx="2" fill="currentColor"/><path d="M32 36 L32 20" stroke="#1f5eff" stroke-width="5" stroke-linecap="round"/><path d="M32 36 L43 43" stroke="#FF6A00" stroke-width="5" stroke-linecap="round"/></svg>`,
+ practice:`<svg class="ic" viewBox="0 0 64 64"><rect x="6" y="10" width="40" height="40" rx="7" fill="#e6edff"/><rect x="18" y="18" width="40" height="40" rx="7" fill="#1f5eff"/><path d="M28 38 l7 7 l13-15" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+ notation:`<svg class="ic" viewBox="0 0 64 64"><text x="4" y="44" font-family="ui-monospace,monospace" font-size="34" font-weight="800" fill="currentColor">R'</text><path d="M44 50 C60 40 60 20 46 12" stroke="#1c8c4e" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M46 12 l1 10 l-9 -5z" fill="#1c8c4e"/></svg>`};
+function renderHome(){
+  const t=dayKey();let dots='';for(let i=6;i>=0;i--){const k=shift(t,-i);dots+=`<i class="${active(k)?'on':''} ${i===0?'today':''}" title="${k}"></i>`;}
+  const tiles=[['solve','Cách giải','CFOP · Roux — công thức có hình và setup',''],['timer','Bấm giờ','Scramble chuẩn WCA, ao5/ao12, theo dõi tiến bộ','dark'],['practice','Luyện tập','Rút case ngẫu nhiên, setup rồi giải',''],['notation','Ký hiệu','Cube 3D, tay cầm và finger trick','']];
+  return `<div class="home"><h1 style="text-align:center">Luyện Rubik 3×3</h1>
+   <button class="streakbar" data-go="streak"><span class="n">${streak()} ngày</span><span class="sub">chuỗi hiện tại</span><span class="dots">${dots}</span></button>
+   <div class="tiles">${tiles.map(([k,t,s,c])=>`<button class="tile ${c}" data-go="${k}">${ICON[k]}<b>${t}</b><span>${s}</span></button>`).join('')}</div></div>`;
+}
+
+/* ---------- solve / methods ---------- */
+function miniCase(id,size=70){return caseSVG(BYID[id],size);}
+function renderSolve(){
+  return `<div class="subtiles" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
+   <button class="st" data-go="cfop">${svgIso(colorsOf(SOLVED),84)}<div><b>CFOP</b><span>Cross → F2L → OLL → PLL · 119 công thức · phổ biến và nhanh nhất</span></div></button>
+   <button class="st" data-go="roux">${miniCase('R25',84)}<div><b>Roux</b><span>2 khối 1×2×3 → CMLL → LSE · 42 công thức · ít bước, không xoay khối</span></div></button></div>
+   <div class="box" style="margin-top:14px"><h2>Nên chọn cách nào?</h2>
+   <p style="margin:0 0 8px">Bắt đầu bằng <b>CFOP 4-look</b> (16 công thức: 2-look OLL + 2-look PLL, F2L trực giác), sau đó full PLL, rồi full OLL. Chọn <b>Roux</b> nếu bạn không thích học thuộc nhiều công thức và thích tư duy dựng khối.</p>
+   <table><thead><tr><th>Phương pháp</th><th>Công thức</th><th>Số bước TB</th><th>Độ khó học</th></tr></thead><tbody>
+   <tr><td>Layer-by-layer</td><td>4–8</td><td>~130</td><td>Rất dễ</td></tr><tr><td>CFOP</td><td>78 (+41 F2L)</td><td>55–60</td><td>Trung bình</td></tr>
+   <tr><td>Roux</td><td>42 CMLL</td><td>~45</td><td>Khó lúc đầu (dựng khối)</td></tr><tr><td>ZZ</td><td>Tương tự CFOP</td><td>Thấp hơn CFOP</td><td>Khó (EOLine)</td></tr></tbody></table></div>`;
+}
+function renderCFOP(){
+  const t=[['cross','Cross',`${DATA.cross.length} tình huống`, 'C1'],['f2l','F2L','41 trường hợp','F1'],['oll','OLL','57 trường hợp','O27'],['pll','PLL','21 trường hợp','PT']];
+  return `<div class="subtiles">${t.map(([k,n,s,id])=>`<button class="st" data-go="${k}">${miniCase(id,70)}<div><b>${n}</b><span>${s}</span></div></button>`).join('')}
+   <button class="st" data-go="tricks"><svg width="70" height="70" viewBox="0 0 70 70"><text x="6" y="44" font-family="ui-monospace,monospace" font-weight="800" font-size="20" fill="#1d1f24">R'FRF'</text></svg><div><b>Kỹ thuật nâng cao</b><span>Sledge, backslot, keyhole, X-cross, OLS…</span></div></button></div>`;
+}
+function renderRoux(){
+  return `<div class="cols">
+   <div class="box"><b>1 · First block (FB)</b><div class="sub">Dựng khối 1×2×3 bên trái (DL + 2 góc + 2 cạnh ngang). Hoàn toàn trực giác, mục tiêu ~7–8 nước.</div></div>
+   <div class="box"><b>2 · Second block (SB)</b><div class="sub">Dựng khối 1×2×3 bên phải chỉ bằng R, r, U, M — không động vào khối đầu.</div></div>
+   <div class="box"><b>3 · CMLL (42)</b><div class="sub">Giải 4 góc tầng trên, không quan tâm tầng giữa M. Học 2-look trước: 7 công thức định hướng + J/Y perm.</div><div class="row"><button class="btn primary" data-go="cmll">Mở 42 CMLL</button></div></div>
+   <div class="box"><b>4 · LSE (6 cạnh cuối)</b><div class="sub">Chỉ dùng M và U: 4a định hướng cạnh (EO) → 4b đặt UL/UR → 4c giải tầng M. Trực giác, không cần bảng công thức.</div></div></div>
+   <p class="note" style="margin-top:12px">Setup của CMLL có cả M/r nên tầng giữa sẽ lệch — đúng với tình huống thật trong Roux.</p>`;
+}
+const TRICKS=[['Sledgehammer',"R' F R F'","Chèn cặp khi cạnh nằm ở mặt F; đồng thời lật 2 cạnh tầng trên để tránh OLL dạng Dot."],['Hedgeslammer',"F R' F' R","Nghịch đảo của sledgehammer, dùng khi cặp hướng sang trái."],['Backslot',"R' U R","Chèn cặp vào khe sau-phải không cần xoay khối. Gương: L U' L' cho khe sau-trái."],['Keyhole',"D R U' R' D'","Đưa khe trống ra trước để chèn mảnh lẻ, rồi trả D. Cần một khe khác còn trống."],['Pseudoslot','','Chèn cặp khi tầng D đang lệch, chỉnh D ở cuối để giảm nước.'],['X-cross','','Giải cross cùng 1 cặp F2L trong 15 giây quan sát — nền tảng của FreeFOP.'],['FreeFOP','','Biến thể CFOP: dựng khối tự do (3/4 cross + 1 khe) thay vì cross; vẫn 78 công thức OLL/PLL.'],['OLS / WV','','Giải cặp cuối + định hướng tầng trên cùng lúc. Bộ đầy đủ hàng trăm công thức; Winter Variation (27) dễ học nhất.']];
+function renderTricks(){return `<p class="note">Học sau khi đã vững F2L 41.</p><div class="cols">${TRICKS.map(([n,a,d])=>`<div class="box"><b>${n}</b>${a?`<div class="alg" style="margin:4px 0">${a}</div><div class="row" style="margin:0 0 6px"><button class="btn" data-anim="${a}">▶ Xem trên cube 3D</button></div>`:''}<div class="sub" style="color:#3b3e45">${d}</div></div>`).join('')}</div>`;}
+
+/* ---------- case lists ---------- */
+const NOTE={cross:'Đưa cạnh trắng–xanh lá về DF khi 3 cạnh kia đã đúng · lời giải ngắn nhất.',f2l:'Khe trước-phải (FR) · số thứ tự theo SpeedCube Australia.',oll:'Vạch vàng ở mép = sticker vàng hướng ra mặt bên.',pll:'Mũi tên = đường đi của mảnh; hai đầu = đổi chỗ.',cmll:'Chỉ vẽ 4 góc tầng trên; 2 khối Roux đã xong.'};
+function card(c){const st=STATUS[c.id]||0;
+  const alts=(c.alts||[]).length?`<details><summary>Công thức khác (${c.alts.length})</summary><div class="alts">${c.alts.map(a=>`<div>${a}</div>`).join('')}</div></details>`:'';
+  const inv=c.setup_inverse&&c.setup_inverse!==c.setup?`<details><summary>Setup đảo công thức</summary><span class="setup" data-copy="${c.setup_inverse}">${c.setup_inverse}</span></details>`:'';
+  return `<div class="card s${st}"><div class="img" data-play="${c.id}" title="Xem từng bước">${caseSVG(c,110)}</div>
+   <div><h3>${c.name}${c.nick?`<small>${c.nick}</small>`:''}</h3>${c.sub?`<div class="sub">${c.sub.split(' — ')[0]}</div>`:''}
+   <div class="alg">${c.alg}</div>${alts}<div class="lbl">Setup</div><span class="setup" data-copy="${c.setup}">${c.setup}</span>${inv}
+   <div class="row"><button class="btn primary" data-play="${c.id}">▶ Từng bước</button><button class="btn st${st}" data-st="${c.id}">${['○','◐','●'][st]} ${STL[st]}</button></div></div></div>`;}
+function renderList(k){const list=DATA[k];const groups=[...new Set(list.map(c=>c.group))];
+  if(k==='f2l')groups.sort((a,b)=>list.find(c=>c.group===a).gorder-list.find(c=>c.group===b).gorder);
+  const chips=[['all','Tất cả'],['s1','◐ Đang học'],['s0','○ Chưa học'],...groups.map(g=>[g,g])].map(([v,t])=>`<button class="chip ${filt===v?'on':''}" data-f="${esc(v)}">${t}</button>`).join('');
+  const ok=c=>(filt==='all'||(filt==='s1'&&STATUS[c.id]===1)||(filt==='s0'&&!STATUS[c.id])||c.group===filt)&&(!q||(c.name+' '+(c.nick||'')+' '+c.alg).toLowerCase().includes(q.toLowerCase()));
+  let h=`<p class="note">${NOTE[k]} Setup: từ khối đã giải, cầm vàng trên – xanh lá trước.</p><div class="tools">${chips}<input class="search" id="q" placeholder="Tìm…" value="${esc(q)}"></div>`;
+  for(const g of groups){const it=list.filter(c=>c.group===g&&ok(c));if(it.length)h+=`<div class="grp">${g} · ${it.length}</div><div class="grid">${it.map(card).join('')}</div>`;}
+  return h;}
+function bindList(){document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filt=b.dataset.f;render();});
+  const qi=$('q');if(qi)qi.oninput=e=>{q=e.target.value;const p=e.target.selectionStart;render();const n=$('q');n.focus();n.setSelectionRange(p,p);};
+  document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const id=b.dataset.st;STATUS[id]=((STATUS[id]||0)+1)%3;saveStatus();render(true);});}
+
+/* ---------- step player ---------- */
+let PL=null;
+function openPlayer(id){const c=BYID[id];const toks=tokens(c.alg);const st=[applyAlg(SOLVED.slice(),c.setup)];toks.forEach(t=>st.push(applyTok(st[st.length-1],t)));PL={c,toks,st,i:0,timer:null};drawPlayer();$('modal').classList.add('on');}
+function drawPlayer(){const{c,toks,st,i}=PL;const s=colorsOf(st[i]);
+  $('sheet').innerHTML=`<button class="x" id="px">×</button><h3 style="margin:0">${c.name} ${c.nick?`<small class="sub">${c.nick}</small>`:''}</h3>
+   <div class="player"><div>${caseSVG(c,140)}</div><div>${svgIso(s,190)}<div class="sub" style="text-align:center">Bước ${i}/${toks.length}</div></div><div>${svgTop(s,null,140)}</div></div>
+   <div class="toks">${toks.map((t,j)=>`<span class="${j<i?'done':j===i?'cur':''}" data-j="${j}">${t.t}</span>`).join('')}</div>
+   <div class="ctrl"><button class="btn" id="p0">⟲</button><button class="btn" id="pb">◀</button><button class="btn primary" id="pp">${PL.timer?'❚❚':'▶ Chạy'}</button><button class="btn" id="pf">▶</button><button class="btn" id="p3">Xem bằng cube 3D</button></div>`;
+  const g=n=>{PL.i=Math.max(0,Math.min(toks.length,n));drawPlayer();};
+  $('px').onclick=closeModal;$('p0').onclick=()=>{stopPlay();g(0);};$('pb').onclick=()=>{stopPlay();g(PL.i-1);};$('pf').onclick=()=>{stopPlay();g(PL.i+1);};
+  $('pp').onclick=()=>{if(PL.timer){stopPlay();drawPlayer();}else{if(PL.i>=toks.length)PL.i=0;PL.timer=setInterval(()=>{if(PL.i>=toks.length){stopPlay();drawPlayer();return;}PL.i++;drawPlayer();},600);drawPlayer();}};
+  $('p3').onclick=()=>{const cc=PL.c;closeModal();NOT.pending={setup:cc.setup,alg:cc.alg};go('notation');};
+  $('sheet').querySelectorAll('.toks span').forEach(sp=>sp.onclick=()=>{stopPlay();g(+sp.dataset.j+1);});}
+function stopPlay(){if(PL&&PL.timer){clearInterval(PL.timer);PL.timer=null;}}
+function closeModal(){stopPlay();PL=null;$('modal').classList.remove('on');}
+$('modal').onclick=e=>{if(e.target.id==='modal')closeModal();};
+
+/* ---------- streak page ---------- */
+function renderStreak(){const today=dayKey(),cur=streak(),lg=longest(),total=Object.keys(DAYS).filter(active).length,td=DAYS[today]||{solves:[],drills:0};
+  const weeks=18,dow=(new Date().getDay()+6)%7,first=shift(today,-(weeks-1)*7-dow);let cells='';
+  for(let i=0;i<weeks*7;i++){const k=shift(first,i);if(k>today){cells+='<i style="visibility:hidden"></i>';continue;}const d=DAYS[k],n=d?(d.solves||[]).length+(d.drills||0):0,l=n===0?0:n<5?1:n<15?2:n<30?3:4;cells+=`<i class="l${l} ${k===today?'today':''}" title="${k}: ${n}"></i>`;}
+  const keys=Object.keys(DAYS).filter(x=>dayStats(x).mean!=null).sort();
+  const rows=keys.slice(-10).reverse().map(x=>{const d=dayStats(x);return`<tr><td>${x.slice(8)}/${x.slice(5,7)}</td><td>${d.n}</td><td>${fmt(d.mean)}</td><td>${fmt(d.best)}</td></tr>`;}).join('');
+  return `<div class="sgrid"><div class="box"><div class="sub">Chuỗi hiện tại</div><div class="big">${cur}</div><div class="sub">ngày liên tiếp</div></div>
+   <div class="box"><div class="sub">Dài nhất</div><div class="big">${lg}</div><div class="sub">ngày</div></div>
+   <div class="box"><div class="sub">Tổng ngày tập</div><div class="big">${total}</div><div class="sub">ngày</div></div>
+   <div class="box"><div class="sub">Hôm nay</div><div class="big" style="font-size:26px">${active(today)?'Đã tập':'Chưa tập'}</div><div class="sub">${td.solves.length} lượt giải · ${td.drills||0} case luyện</div></div></div>
+   <div class="box"><h2>18 tuần gần nhất</h2><div class="heat">${cells}</div><p class="sub" style="margin:8px 0 0">Ngày được tính khi có ít nhất 1 lượt bấm giờ hoặc 1 case luyện tập.</p></div>
+   <div class="box" style="margin-top:12px"><h2>Tiến bộ theo ngày</h2><div class="fig" id="fig"><svg id="chart"></svg></div>
+   <div class="sub" style="display:flex;gap:14px"><span style="color:#1f5eff">● Trung bình ngày</span><span style="color:#1c8c4e">● Tốt nhất ngày</span></div>
+   ${rows?`<table style="margin-top:8px"><thead><tr><th>Ngày</th><th>Lượt</th><th>TB</th><th>Tốt nhất</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="sub">Chưa có lượt bấm giờ nào.</p>'}</div>
+   <div class="box" style="margin-top:12px"><h2>Sao lưu dữ liệu</h2><p class="sub" style="margin:0 0 8px">Chuyển lịch sử giải, chuỗi và trạng thái học giữa các thiết bị.</p>
+   <div class="row"><button class="btn primary" id="bexp">Xuất file sao lưu</button><button class="btn" id="bcopy">Copy dữ liệu</button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Nhập file…<input type="file" id="bimp" accept=".json,application/json" style="display:none"></label></div></div>`;}
+function backupData(){return JSON.stringify({app:'cube-trainer',v:1,days:DAYS,status:STATUS,sessions:SESS});}
+function bindBackup(){const e=$('bexp');if(!e)return;
+  e.onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backupData()],{type:'application/json'}));a.download='cube-trainer-'+dayKey()+'.json';document.body.appendChild(a);a.click();a.remove();}catch(err){copy(backupData());}};
+  $('bcopy').onclick=()=>copy(backupData());
+  $('bimp').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=='cube-trainer')throw 0;
+    const keys=new Set([...Object.keys(d.days||{}),...Object.keys(DAYS)]);keys.forEach(k=>{const a=(d.days||{})[k]||{solves:[],drills:0},b=DAYS[k]||{solves:[],drills:0};DAYS[k]={solves:mergeSolves(a.solves||[],b.solves||[]),drills:Math.max(a.drills||0,b.drills||0)};saveDay(k);});
+    STATUS=Object.assign({},d.status||{},STATUS);saveStatus();if(d.sessions&&d.sessions.list){const ids=new Set(SESS.list.map(s=>s.id));SESS.list.push(...d.sessions.list.filter(s=>!ids.has(s.id)));saveSess();}
+    toast('Đã nhập dữ liệu');render();}catch(err){toast('File không hợp lệ');}};}
+let RO=null;
+function drawChart(){const svg=$('chart');if(!svg)return;const W=svg.clientWidth,H=svg.clientHeight;const keys=Object.keys(DAYS).filter(x=>dayStats(x).mean!=null).sort().slice(-30);if(!keys.length){svg.innerHTML='';return;}
+  const pts=keys.map(k=>({k,...dayStats(k)}));const vals=pts.flatMap(p=>[p.mean,p.best]).map(v=>v/1000);let lo=Math.floor(Math.min(...vals)*0.92),hi=Math.ceil(Math.max(...vals)*1.05);if(hi-lo<2)hi=lo+2;
+  const L=40,R=12,T=10,B=24,x=i=>L+(keys.length===1?(W-L-R)/2:i*(W-L-R)/(keys.length-1)),y=v=>T+(hi-v/1000)*(H-T-B)/(hi-lo);let h='';
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=T+(hi-v)*(H-T-B)/(hi-lo);h+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#e2ddd2"/><text x="${L-6}" y="${yy+4}" font-size="11" text-anchor="end" fill="#6b6f78">${v.toFixed(0)}s</text>`;}
+  const step=Math.max(1,Math.ceil(keys.length/(W<520?4:8)));pts.forEach((p,i)=>{if(i%step===0||i===pts.length-1)h+=`<text x="${x(i)}" y="${H-6}" font-size="11" text-anchor="${i===0&&keys.length>1?'start':i===pts.length-1&&keys.length>1?'end':'middle'}" fill="#6b6f78">${p.k.slice(8)}/${p.k.slice(5,7)}</text>`;});
+  const line=(f,c)=>`<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${pts.map((p,i)=>x(i)+','+y(p[f])).join(' ')}"/>`+pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[f])}" r="3.5" fill="${c}"><title>${p.k}: ${fmt(p[f])}</title></circle>`).join('');
+  svg.innerHTML=h+line('best','#1c8c4e')+line('mean','#1f5eff');}
+
+/* ================= TIMER (csTimer-style) ================= */
+let SOLVER=null,WORKER=null;const SQ=[];let scrHist=[],scrIdx=-1;
+function initScrambler(){
+  try{const src='const TP=('+TWOPHASE.toString()+')();onmessage=e=>{const out=[];for(let i=0;i<e.data;i++)out.push(TP.scramble());postMessage(out);};';
+    WORKER=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
+    WORKER.onmessage=e=>{SQ.push(...e.data);if(TM.waiting){TM.waiting=false;nextScramble();if(view==='timer')drawTimerTop();}};
+    WORKER.onerror=()=>{WORKER=null;};WORKER.postMessage(3);
+  }catch(e){WORKER=null;}
+}
+function takeScramble(){
+  if(!SQ.length&&!WORKER){if(!SOLVER)SOLVER=TWOPHASE();SQ.push(SOLVER.scramble());}
+  if(!SQ.length)return null;
+  const used=new Set(sessSolves(CUR).map(s=>s.scr));let s;do{s=SQ.shift();}while(s&&used.has(s)&&SQ.length);
+  if(WORKER&&SQ.length<2)WORKER.postMessage(2);return s;}
+function nextScramble(){if(scrIdx<scrHist.length-1){scrIdx++;return;}const s=takeScramble();if(!s){TM.waiting=true;return;}scrHist.push(s);scrIdx=scrHist.length-1;}
+const curScr=()=>scrHist[scrIdx]||'';
+let TM={state:'idle',t0:0,raf:0,hold:0,holdTimer:0,insp0:0,inspPen:'',waiting:false,cfg:false};
+const WCA={U:'#FFFFFF',D:'#FFD500',F:'#00A651',B:'#0051BA',R:'#C41E3A',L:'#FF6A00'};
+function scrImg(scr,w=230){const st=colorsOf(applyAlg(SOLVED.slice(),scr));const u=w/12.4,o=1;let h=`<svg width="${w}" height="${w*0.76}" viewBox="0 0 ${w} ${w*0.76}">`;
+  const pos={U:[3,0],L:[0,3],F:[3,3],R:[6,3],B:[9,3],D:[3,6]};for(const f in pos){const[X,Y]=pos[f];for(let k=0;k<9;k++){const r=Math.floor(k/3),c=k%3;h+=`<rect x="${o+(X+c)*u}" y="${o+(Y+r)*u}" width="${u*0.92}" height="${u*0.92}" rx="${u*.12}" fill="${WCA[st["URFDLB".indexOf(f)*9+k]]}" stroke="#222" stroke-width="0.6"/>`;}}return h+'</svg>';}
+// 7-segment digits
+const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg','-':'g'};
+function segText(str,h=200){const dw=h*0.56,gap=h*0.09,t=h*0.11,cw=h*0.2;let x=0,out='';
+  for(const ch of str){if(ch==='.'){out+=`<rect x="${x+cw*0.25}" y="${h-t*1.1}" width="${t*1.1}" height="${t*1.1}" fill="var(--seg)" transform="rotate(45 ${x+cw*0.25+t*.55} ${h-t*.55})"/>`;x+=cw;continue;}
+    if(ch===':'){out+=`<rect x="${x+cw*0.3}" y="${h*0.28}" width="${t}" height="${t}" fill="var(--seg)"/><rect x="${x+cw*0.3}" y="${h*0.62}" width="${t}" height="${t}" fill="var(--seg)"/>`;x+=cw;continue;}
+    const on=SEG[ch]||'';const W=dw,H=h,s=t,hs=s/2;
+    const hseg=(y)=>`${x+hs+2},${y} ${x+s+2},${y-hs} ${x+W-s-2},${y-hs} ${x+W-hs-2},${y} ${x+W-s-2},${y+hs} ${x+s+2},${y+hs}`;
+    const vseg=(xx,y1,y2)=>`${xx},${y1+2} ${xx+hs},${y1+hs+2} ${xx+hs},${y2-hs-2} ${xx},${y2-2} ${xx-hs},${y2-hs-2} ${xx-hs},${y1+hs+2}`;
+    const P={a:hseg(hs),g:hseg(H/2),d:hseg(H-hs),f:vseg(x+hs,hs,H/2),b:vseg(x+W-hs,hs,H/2),e:vseg(x+hs,H/2,H-hs),c:vseg(x+W-hs,H/2,H-hs)};
+    for(const k in P)out+=`<polygon points="${P[k]}" fill="var(--seg)" opacity="${on.includes(k)?1:0.06}"/>`;x+=dw+gap;}
+  return `<svg viewBox="-4 -4 ${x+8} ${h+8}" width="${(x+8)*0.62}" height="${(h+8)*0.62}">${out}</svg>`;}
+function segFmt(ms){if(ms===Infinity)return null;if(ms>=60000)return Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(2).padStart(5,'0');return (ms/1000).toFixed(2);}
+function showTime(ms,mode){const el=$('digits');if(!el)return;
+  if(mode==='hide'){el.innerHTML=`<div class="ins" style="font-size:clamp(40px,8vw,90px)">Đang giải</div>`;return;}
+  let s=segFmt(ms);if(s===null){el.innerHTML=`<div class="ins">DNF</div>`;return;}
+  if(mode==='sec')s=String(Math.floor(ms/1000));if(mode==='dec')s=(Math.floor(ms/100)/10).toFixed(1);
+  el.innerHTML=segText(s);}
+function renderTimer(){
+  const all=sessSolves(CUR);const n=all.length,ok=all.filter(s=>s.pen!=='dnf');
+  const best=(f)=>{let b=null;for(let i=1;i<=n;i++){const v=f(all.slice(0,i));if(v!=null&&v!==Infinity&&(b==null||v<b))b=v;}return b;};
+  const last=n?eff(all[n-1]):null;
+  const rowsStat=[['thời gian',last,best(a=>eff(a[a.length-1]))],['ao5',aoArr(all,5),best(a=>aoArr(a,5))],['ao12',aoArr(all,12),best(a=>aoArr(a,12))],['ao50',aoArr(all,50),best(a=>aoArr(a,50))],['ao100',aoArr(all,100),best(a=>aoArr(a,100))]];
+  const mean=ok.length?ok.reduce((a,s)=>a+eff(s),0)/ok.length:null;
+  const list=all.map((s,i)=>({s,i})).reverse().slice(0,400).map(({s,i})=>{const a5=aoArr(all.slice(0,i+1),5),a12=aoArr(all.slice(0,i+1),12);
+    return `<tr class="sv" data-sv="${s.at}"><td>${i+1}</td><td>${fmt(eff(s))}${s.pen==='+2'?'+':''}</td><td>${a5==null?'-':fmt(a5)}</td><td>${a12==null?'-':fmt(a12)}</td></tr>`;}).join('');
+  return `<div class="T" id="T">
+   <div class="bar"><button class="tbtn" data-go="home">← Trang chủ</button>
+    <div class="scrwrap"><div class="scrtop">3x3x3 · WCA random-state · cầm trắng trên, xanh lá trước · <button id="sprev">trước</button>/<button id="snext">sau</button></div><div class="scr" id="scr"></div></div>
+    <button class="tbtn" id="tcfg" title="Cài đặt">⚙ Cài đặt</button><button class="tbtn" id="tfs">⛶ Toàn màn hình</button></div>
+   <div class="side"><div class="sess"><select id="ssel">${SESS.list.map(s=>`<option value="${esc(s.id)}" ${s.id===CUR?'selected':''}>${esc(s.name)}</option>`).join('')}</select><button class="tbtn" id="snew" title="Phiên mới">+</button><button class="tbtn" id="sren" title="Đổi tên">✎</button></div>
+    <table><thead><tr><th></th><th>hiện tại</th><th>tốt nhất</th></tr></thead><tbody>${rowsStat.map(([k,c,b])=>`<tr><td>${k}</td><td>${c==null?'-':fmt(c)}</td><td>${b==null?'-':fmt(b)}</td></tr>`).join('')}</tbody></table>
+    <div style="text-align:center;margin:6px 0;font-weight:600">lượt giải: ${n-all.filter(s=>s.pen==='dnf').length}/${n}<br>mean: ${fmt(mean)}</div>
+    <table><thead><tr><th>#</th><th>thời gian</th><th>ao5</th><th>ao12</th></tr></thead><tbody>${list||'<tr><td colspan="4">Chưa có lượt nào</td></tr>'}</tbody></table></div>
+   <div class="center" id="tc"><div class="ilabel" id="ilabel"></div><div class="digits" id="digits"></div><button class="tbtn" id="tcancel">Huỷ quan sát</button><div class="ao" id="ao">ao5: ${aoArr(all,5)==null?'-':fmt(aoArr(all,5))} &nbsp; ao12: ${aoArr(all,12)==null?'-':fmt(aoArr(all,12))}</div>
+    <div class="hint">Giữ <kbd>Space</kbd> / chạm giữ đến khi số chuyển xanh, thả để bắt đầu · phím bất kỳ để dừng · <kbd>Esc</kbd> huỷ</div>
+    ${CFG.img?`<div class="simg" id="simg"></div>`:''}</div>
+   ${TM.cfg?`<div class="cfg"><b>Cài đặt</b>
+     <label>Quan sát 15 giây (WCA)<input type="checkbox" id="c_insp" ${CFG.insp?'checked':''}></label>
+     <label>Giữ trước khi chạy<select id="c_hold"><option value="0">0 s</option><option value="300">0.3 s</option><option value="550">0.55 s</option></select></label>
+     <label>Hiển thị khi chạy<select id="c_upd"><option value="real">0.01 s</option><option value="dec">0.1 s</option><option value="sec">giây</option><option value="hide">ẩn</option></select></label>
+     <label>Hình scramble<input type="checkbox" id="c_img" ${CFG.img?'checked':''}></label>
+     <div class="row"><button class="tbtn" id="c_close">Đóng</button></div></div>`:''}
+  </div>`;
+}
+function drawTimerTop(){const s=$('scr');if(!s)return;s.textContent=curScr()||'Đang tạo scramble…';const im=$('simg');if(im)im.innerHTML=curScr()?scrImg(curScr()):'';}
+function bindTimer(){
+  document.body.classList.add('timer-mode');
+  if(!curScr())nextScramble();drawTimerTop();
+  const all=sessSolves(CUR);showTime(all.length?eff(all[all.length-1]):0,'real');
+  $('sprev').onclick=()=>{if(scrIdx>0){scrIdx--;drawTimerTop();}};
+  $('snext').onclick=()=>{nextScramble();drawTimerTop();};
+  $('tfs').onclick=()=>{try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>toast('Trình xem không cho phép toàn màn hình'));}catch(e){toast('Trình xem không cho phép toàn màn hình');}};
+  $('tcfg').onclick=()=>{TM.cfg=!TM.cfg;render();};
+  if(TM.cfg){$('c_hold').value=String(CFG.hold);$('c_upd').value=CFG.upd;
+    const sv=()=>{CFG.insp=$('c_insp').checked;CFG.hold=+$('c_hold').value;CFG.upd=$('c_upd').value;CFG.img=$('c_img').checked;store.set('cfop-timercfg2',CFG);};
+    ['c_insp','c_hold','c_upd'].forEach(i=>$(i).onchange=sv);$('c_img').onchange=()=>{sv();render();};$('c_close').onclick=()=>{TM.cfg=false;render();};}
+  $('ssel').onchange=e=>{CUR=e.target.value;store.set('cfop-cursess',CUR);render();};
+  $('snew').onclick=()=>{const id='s'+Date.now().toString(36);SESS.list.push({id,name:'Phiên '+(SESS.list.length+1)});CUR=id;store.set('cfop-cursess',CUR);saveSess();render();};
+  $('sren').onclick=()=>openRename();
+  document.querySelectorAll('[data-sv]').forEach(r=>r.onclick=()=>openSolve(+r.dataset.sv));
+  const c=$('tc');
+  c.onpointerdown=e=>{if(e.target.closest('.simg')||e.target.closest('#tcancel'))return;e.preventDefault();press();};
+  $('tcancel').onclick=e=>{e.stopPropagation();cancelRun();};
+  c.onpointerup=e=>{release();};
+  c.onpointercancel=()=>{cancelHold();};
+}
+function leaveTimer(){document.body.classList.remove('timer-mode');if(TM.state!=='idle'){cancelAnimationFrame(TM.raf);TM.state='idle';}}
+function setCenter(cls){const c=$('tc');if(c){c.classList.remove('hold','ready');if(cls)c.classList.add(cls);}}
+function press(){
+  if(TM.state==='running'){finish();return;}
+  if(TM.state==='idle'&&CFG.insp){TM.armInsp=true;return;}
+  if(TM.state==='idle'||TM.state==='insp'){TM.holdStart=performance.now();setCenter('hold');TM.pressed=true;clearTimeout(TM.holdTimer);TM.holdTimer=setTimeout(()=>{if(TM.pressed)setCenter('ready');},CFG.hold);}
+}
+function release(){
+  if(TM.armInsp){TM.armInsp=false;startInsp();return;}
+  if(!TM.pressed)return;TM.pressed=false;clearTimeout(TM.holdTimer);
+  if(performance.now()-TM.holdStart>=CFG.hold){startSolve();}else setCenter('');
+}
+function cancelHold(){TM.pressed=false;TM.armInsp=false;clearTimeout(TM.holdTimer);setCenter('');}
+function startInsp(){TM.state='insp';TM.insp0=performance.now();$('T').classList.add('insp');$('ilabel').textContent='QUAN SÁT · giữ Space/chạm giữ để bắt đầu · Esc để huỷ';
+  const tick=()=>{if(TM.state!=='insp')return;const el=$('digits');const s=(performance.now()-TM.insp0)/1000;const left=15-Math.floor(s);
+    if(el){el.className='digits '+(s>=12?'w12':s>=8?'w8':'');el.innerHTML=left>0?segText(String(left)):`<div class="ins w12">${s<17?'+2':'DNF'}</div>`;}
+    TM.raf=requestAnimationFrame(tick);};tick();}
+function startSolve(){let pen='';if(TM.state==='insp'){const s=(performance.now()-TM.insp0)/1000;pen=s>17?'dnf':s>15?'+2':'';}
+  cancelAnimationFrame(TM.raf);TM.inspPen=pen;TM.state='running';TM.t0=performance.now();setCenter('');$('T').classList.remove('insp');$('ilabel').textContent='';$('digits').className='digits';
+  const tick=()=>{if(TM.state!=='running')return;showTime(performance.now()-TM.t0,CFG.upd);TM.raf=requestAnimationFrame(tick);};tick();}
+function finish(){const ms=Math.round(performance.now()-TM.t0);cancelAnimationFrame(TM.raf);TM.state='idle';
+  const k=dayKey();day(k).solves.push({ms,pen:TM.inspPen,at:Date.now(),scr:curScr(),ss:CUR});saveDay(k);
+  if(scrIdx===scrHist.length-1)nextScramble();else scrIdx=scrHist.length-1,nextScramble();
+  render();}
+function cancelRun(){cancelAnimationFrame(TM.raf);TM.state='idle';TM.pressed=false;TM.armInsp=false;render();}
+function findSolve(at){for(const k in DAYS){const i=(DAYS[k].solves||[]).findIndex(s=>s.at===at);if(i>=0)return{k,i,s:DAYS[k].solves[i]};}return null;}
+function openSolve(at){const f=findSolve(at);if(!f)return;const s=f.s;
+  $('sheet').innerHTML=`<button class="x" id="px">×</button><h2>${fmt(eff(s))}${s.pen==='+2'?' (+2)':''}</h2><div class="sub">${new Date(s.at).toLocaleString('vi-VN')}</div>
+   <div class="alg" style="margin:10px 0">${esc(s.scr||'')}</div>${s.scr?scrImg(s.scr,230):''}
+   <div class="row"><button class="btn" data-p="">OK</button><button class="btn" data-p="+2">+2</button><button class="btn" data-p="dnf">DNF</button><button class="btn" id="sdel" style="color:#c0392b">Xoá</button>${s.scr?`<button class="btn" data-copy="${esc(s.scr)}">Copy scramble</button>`:''}</div>`;
+  $('modal').classList.add('on');$('px').onclick=closeModal;
+  $('sheet').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{s.pen=b.dataset.p;saveDay(f.k);closeModal();render();});
+  $('sdel').onclick=()=>{DAYS[f.k].solves.splice(f.i,1);saveDay(f.k);closeModal();render();};
+  $('sheet').querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copy(b.dataset.copy));}
+function openRename(){const s=SESS.list.find(x=>x.id===CUR);if(!s)return;
+  $('sheet').innerHTML=`<button class="x" id="px">×</button><h2>Phiên</h2><input class="algin" id="rn" value="${esc(s.name)}" maxlength="40"><div class="row"><button class="btn primary" id="rok">Lưu tên</button>${SESS.list.length>1?'<button class="btn" id="rdel" style="color:#c0392b">Xoá phiên (giữ nguyên lượt giải trong chuỗi)</button>':''}</div>`;
+  $('modal').classList.add('on');$('px').onclick=closeModal;
+  $('rok').onclick=()=>{s.name=$('rn').value.trim()||s.name;saveSess();closeModal();render();};
+  const d=$('rdel');if(d)d.onclick=()=>{SESS.list=SESS.list.filter(x=>x.id!==CUR);CUR=SESS.list[0].id;store.set('cfop-cursess',CUR);saveSess();closeModal();render();};}
+
+/* ================= PRACTICE (compact) ================= */
+let PR={sets:store.get('cfop-prsets',['pll']),only:'all',c:null,shown:false,hide:false,t0:0,run:false,ready:false,times:[],raf:0};
+function pickCase(){let pool=PR.sets.flatMap(k=>DATA[k]);if(PR.only==='learning')pool=pool.filter(c=>STATUS[c.id]===1);if(PR.only==='notyet')pool=pool.filter(c=>STATUS[c.id]!==2);
+  if(!pool.length){PR.c=null;return;}let c;do{c=pool[Math.floor(Math.random()*pool.length)];}while(pool.length>1&&PR.c&&c.id===PR.c.id);PR.c=c;PR.shown=false;}
+function renderPractice(){if(!PR.c)pickCase();const c=PR.c;
+  const sets=[['cross','Cross'],['f2l','F2L'],['oll','OLL'],['pll','PLL'],['cmll','CMLL']].map(([k,t])=>`<button class="chip ${PR.sets.includes(k)?'on':''}" data-set="${k}">${t}</button>`).join('');
+  const avg=PR.times.length?fmt(PR.times.reduce((a,b)=>a+b.t,0)/PR.times.length):'–';
+  return `<div class="box"><div class="tools" style="margin-bottom:12px">${sets}<select class="sel" id="ponly"><option value="all">Tất cả</option><option value="learning">Đang học</option><option value="notyet">Chưa thuộc</option></select>
+   <label class="sub" style="display:flex;gap:4px;align-items:center"><input type="checkbox" id="phide" ${PR.hide?'checked':''}>Ẩn hình</label></div>
+   ${c?`<div class="pr"><div style="display:flex;justify-content:center">${PR.hide&&!PR.shown?'<div style="width:150px;height:150px;border:2px dashed var(--line);border-radius:14px;display:flex;align-items:center;justify-content:center" class="sub">Tự nhận diện</div>':caseSVG(c,150)}</div>
+     <div><div class="sub">Setup · vàng trên, xanh lá trước</div><div class="setupbig" data-copy="${c.setup}">${c.setup}</div>
+      <div style="margin-top:10px;min-height:52px">${PR.shown?`<b>${c.name}</b> <span class="sub">${c.nick||''}</span><div class="alg" style="font-size:17px">${c.alg}</div>`:'<button class="btn" id="reveal">Hiện công thức</button>'}</div>
+      <div class="row"><button class="btn primary" id="next">Case tiếp →</button><button class="btn st${STATUS[c.id]||0}" data-st2="${c.id}">${['○','◐','●'][STATUS[c.id]||0]} ${STL[STATUS[c.id]||0]}</button></div></div>
+     <div><div class="pclock ${PR.run?'run':PR.ready?'ready':''}" id="pclock">${PR.run?'0.00':fmt(PR.times.length?PR.times[PR.times.length-1].t:0)}</div><div class="sub" style="text-align:center;margin-top:4px">Giữ <kbd>Space</kbd> rồi thả · ${PR.times.length} lần · TB ${avg}</div></div></div>
+     <div class="hist">${PR.times.slice(-24).reverse().map(x=>`<span>${fmt(x.t)} <small style="color:#888">${x.n}</small></span>`).join('')}</div>`:'<p>Không có case phù hợp bộ lọc.</p>'}</div>`;}
+function pStart(){PR.run=true;PR.ready=false;PR.t0=performance.now();const e=$('pclock');if(e)e.className='pclock run';const tick=()=>{const el=$('pclock');if(el&&PR.run){el.textContent=fmt(performance.now()-PR.t0);PR.raf=requestAnimationFrame(tick);}};tick();}
+function pStop(){PR.run=false;cancelAnimationFrame(PR.raf);const t=performance.now()-PR.t0;if(PR.c){PR.times.push({t,n:PR.c.name});const k=dayKey();day(k).drills=(day(k).drills||0)+1;saveDay(k);}PR.shown=true;render(true);}
+function bindPractice(){
+  document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{const k=b.dataset.set;PR.sets=PR.sets.includes(k)?PR.sets.filter(x=>x!==k):[...PR.sets,k];if(!PR.sets.length)PR.sets=[k];store.set('cfop-prsets',PR.sets);pickCase();render(true);});
+  $('ponly').value=PR.only;$('ponly').onchange=e=>{PR.only=e.target.value;pickCase();render(true);};
+  $('phide').onchange=e=>{PR.hide=e.target.checked;render(true);};
+  const r=$('reveal');if(r)r.onclick=()=>{PR.shown=true;render(true);};
+  const n=$('next');if(n)n.onclick=()=>{pickCase();render(true);};
+  document.querySelectorAll('[data-st2]').forEach(b=>b.onclick=()=>{const id=b.dataset.st2;STATUS[id]=((STATUS[id]||0)+1)%3;saveStatus();render(true);});
+  const c=$('pclock');if(c){c.onpointerdown=e=>{e.preventDefault();if(PR.run){pStop();return;}PR.ready=true;c.className='pclock ready';};c.onpointerup=()=>{if(PR.ready&&!PR.run)pStart();};}}
+
+/* ================= NOTATION: 3D cube + hands ================= */
+const NOT={cube:null,pending:null};
+const C3COL={U:'#FFD500',D:'#FFFFFF',F:'#00A651',B:'#0051BA',R:'#FF6A00',L:'#C41E3A'};
+const FINGER={
+ U:{h:'R',f:'index',dir:'left',txt:'Ngón trỏ phải đẩy mặt trên từ phía sau-phải sang trái.'},
+ "U'":{h:'L',f:'index',dir:'right',txt:'Ngón trỏ trái đẩy mặt trên sang phải.'},
+ U2:{h:'R',f:'index',dir:'left',both:'middle',txt:'Hai lần gảy liên tiếp: ngón trỏ rồi ngón giữa tay phải (hoặc trỏ phải + trỏ trái).'},
+ R:{h:'R',f:'wrist',dir:'up',txt:'Lật cổ tay phải lên — ngón cái giữ mặt trước.'},
+ "R'":{h:'R',f:'wrist',dir:'down',txt:'Lật cổ tay phải xuống.'},
+ R2:{h:'R',f:'wrist',dir:'up',txt:'Một lần lật cổ tay phải 180° (hoặc cổ tay + ngón trỏ).'},
+ L:{h:'L',f:'wrist',dir:'down',txt:'Lật cổ tay trái xuống.'},
+ "L'":{h:'L',f:'wrist',dir:'up',txt:'Lật cổ tay trái lên.'},
+ L2:{h:'L',f:'wrist',dir:'down',txt:'Lật cổ tay trái 180°.'},
+ F:{h:'R',f:'thumb',dir:'down',txt:'Ngón cái phải đẩy mép phải mặt trước xuống (hoặc ngón trỏ trái đẩy mép trên sang phải).'},
+ "F'":{h:'R',f:'thumb',dir:'up',txt:'Ngón cái phải đẩy mặt trước lên.'},
+ F2:{h:'R',f:'thumb',dir:'down',txt:'Ngón cái phải đẩy xuống 2 lần, hoặc chỉnh tay rồi gảy bằng ngón trỏ.'},
+ D:{h:'L',f:'ring',dir:'right',txt:'Ngón áp út trái kéo lớp dưới sang phải.'},
+ "D'":{h:'R',f:'ring',dir:'left',txt:'Ngón áp út phải kéo lớp dưới sang trái.'},
+ D2:{h:'L',f:'ring',dir:'right',txt:'Áp út trái kéo 2 lần (hoặc áp út + út).'},
+ B:{h:'R',f:'ring',dir:'up',txt:'Ít dùng: ngón áp út phải đẩy lớp sau; thường xoay khối để tránh.'},
+ "B'":{h:'L',f:'ring',dir:'up',txt:'Ít dùng: ngón áp út trái đẩy lớp sau.'},
+ B2:{h:'R',f:'ring',dir:'up',txt:'Ít dùng.'},
+ M:{h:'L',f:'ring',dir:'down',txt:'Ngón áp út trái kéo cạnh dưới-trước về phía sau (mặt trước đi xuống).'},
+ "M'":{h:'R',f:'ring',dir:'up',txt:'Ngón áp út phải đặt ở cạnh dưới-sau, đẩy về phía trước (mặt trước đi lên).'},
+ M2:{h:'R',f:'ring',dir:'up',both:'middle',txt:'Áp út rồi giữa tay phải đẩy liên tiếp.'},
+ r:{h:'R',f:'wrist',dir:'up',txt:'Giống R nhưng nắm 2 lớp — lật cổ tay phải.'},"r'":{h:'R',f:'wrist',dir:'down',txt:'Giống R\' với 2 lớp.'},
+ l:{h:'L',f:'wrist',dir:'down',txt:'Giống L với 2 lớp.'},"l'":{h:'L',f:'wrist',dir:'up',txt:'Giống L\' với 2 lớp.'},
+ E:{h:'L',f:'ring',dir:'right',txt:'Hiếm dùng.'},S:{h:'R',f:'thumb',dir:'down',txt:'Hiếm dùng.'},
+ x:{h:'both',f:'wrist',dir:'up',txt:'Xoay cả khối như R — đổi tay cầm.'},y:{h:'both',f:'wrist',dir:'left',txt:'Xoay cả khối như U.'},z:{h:'both',f:'wrist',dir:'down',txt:'Xoay cả khối như F.'}};
+function fingerOf(t){return FINGER[t]||FINGER[t.replace("2'",'2')]||FINGER[t[0]+(t.includes("'")?"'":t.includes('2')?'2':'')]||FINGER[t[0].toUpperCase()]||{h:'R',f:'wrist',dir:'up',txt:''};}
+// --- matrix helpers (model coords: x right, y up, z front)
+const I3=()=>[[1,0,0],[0,1,0],[0,0,1]];
+const mm=(A,B)=>A.map((r,i)=>[0,1,2].map(j=>r[0]*B[0][j]+r[1]*B[1][j]+r[2]*B[2][j]));
+const mv3=(A,v)=>[0,1,2].map(i=>A[i][0]*v[0]+A[i][1]*v[1]+A[i][2]*v[2]);
+function rotM(ax,deg){const a=deg*Math.PI/180,c=Math.cos(a),s=Math.sin(a);if(ax===0)return[[1,0,0],[0,c,-s],[0,s,c]];if(ax===1)return[[c,0,s],[0,1,0],[-s,0,c]];return[[c,-s,0],[s,c,0],[0,0,1]];}
+class Cube3D{
+  constructor(el){this.el=el;this.S=54;this.q=[];this.busy=false;this.speed=1;this.onMove=null;this.build();this.idle();}
+  build(){this.el.innerHTML='';this.cubies=[];const faces=[['F',[0,0,1],'translateZ(27px)'],['B',[0,0,-1],'rotateY(180deg) translateZ(27px)'],['R',[1,0,0],'rotateY(90deg) translateZ(27px)'],['L',[-1,0,0],'rotateY(-90deg) translateZ(27px)'],['U',[0,1,0],'rotateX(90deg) translateZ(27px)'],['D',[0,-1,0],'rotateX(-90deg) translateZ(27px)']];
+    for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){if(!x&&!y&&!z)continue;const d=document.createElement('div');d.className='cubie';
+      faces.forEach(([f,n,tr])=>{const fd=document.createElement('div');fd.className='f';fd.style.transform=tr;const on=(n[0]&&n[0]===x)||(n[1]&&n[1]===y)||(n[2]&&n[2]===z);if(on){const i=document.createElement('i');i.style.background=C3COL[f];fd.appendChild(i);}d.appendChild(fd);});
+      this.el.appendChild(d);this.cubies.push({el:d,p:[x,y,z],R:I3()});}
+    this.cubies.forEach(c=>this.place(c,I3()));}
+  place(c,A){const R=mm(A,c.R),p=mv3(A,c.p),S=this.S;const s=[1,-1,1];const Mc=R.map((r,i)=>r.map((v,j)=>v*s[i]*s[j]));
+    c.el.style.transform=`matrix3d(${Mc[0][0]},${Mc[1][0]},${Mc[2][0]},0,${Mc[0][1]},${Mc[1][1]},${Mc[2][1]},0,${Mc[0][2]},${Mc[1][2]},${Mc[2][2]},0,${p[0]*S},${-p[1]*S},${p[2]*S},1)`;}
+  reset(){this.q=[];this.cubies.forEach(c=>{c.R=I3();});this.build();}
+  idle(){const t0=performance.now();const f=()=>{if(!this.el.isConnected)return;const t=(performance.now()-t0)/1000;const tilt=this.tilt||0;
+      this.el.style.transform=`rotateX(${-27+Math.sin(t*0.9)*1.2+tilt*0.6}deg) rotateY(${-36+Math.sin(t*0.6)*1.6}deg) rotateZ(${tilt}deg)`;requestAnimationFrame(f);};f();}
+  apply(alg,instant){for(const t of tokens(alg))this.q.push({t,instant});this.run();}
+  run(){if(this.busy||!this.q.length)return;const{t,instant}=this.q.shift();const[ax,ly,q0]=BASE[t.b];const turns=q0*t.n;const deg=((turns%4)+4)%4===3?-90:((turns%4)+4)%4===2?180:90;
+    const sel=this.cubies.filter(c=>ly.includes(Math.round(c.p[ax])));
+    const commit=()=>{const A=rotM(ax,deg);sel.forEach(c=>{c.R=mm(A,c.R).map(r=>r.map(Math.round));c.p=mv3(A,c.p).map(Math.round);this.place(c,I3());});};
+    if(instant){commit();this.run();return;}
+    this.busy=true;if(this.onMove)this.onMove(t,true);
+    const dur=(Math.abs(deg)===180?300:200)/this.speed, pre=60/this.speed, t0=performance.now()+pre;
+    const fing=fingerOf(t.t);this.tilt=fing.h==='R'?-2.2:fing.h==='L'?2.2:0;
+    const step=()=>{const now=performance.now();let u=Math.min(1,Math.max(0,(now-t0)/dur));
+      // human-like: slow start, fast middle, tiny overshoot then settle
+      let e=u<1?(u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2):1;if(u>.85&&u<1)e+=Math.sin((u-.85)/.15*Math.PI)*0.025;
+      const A=rotM(ax,deg*e);sel.forEach(c=>this.place(c,A));
+      if(u<1)requestAnimationFrame(step);else{commit();this.tilt=0;this.busy=false;if(this.onMove)this.onMove(t,false);setTimeout(()=>this.run(),70/this.speed);}};
+    requestAnimationFrame(step);}
+}
+// hands diagram (front view)
+function handsSVG(){return '<svg viewBox="40 60 520 460" style="width:100%;height:auto;max-height:320px" id="hsvg" role="img" aria-label="Hai tay cầm khối Rubik ở tư thế home grip"><defs>\n<linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7d6bd"/><stop offset=".45" stop-color="#eebc98"/><stop offset="1" stop-color="#cf9270"/></linearGradient>\n<linearGradient id="palm" x1="0" y1="0" x2="1" y2=".6"><stop offset="0" stop-color="#e9b691"/><stop offset=".5" stop-color="#f3c9a8"/><stop offset="1" stop-color="#c88866"/></linearGradient>\n<radialGradient id="knuckle" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#f9dcc6"/><stop offset=".7" stop-color="#eebc98" stop-opacity=".9"/><stop offset="1" stop-color="#d9a07d" stop-opacity="0"/></radialGradient>\n<linearGradient id="nail" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe3dc"/><stop offset=".6" stop-color="#f1c3b5"/><stop offset="1" stop-color="#e2a998"/></linearGradient>\n<radialGradient id="ao" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>\n<linearGradient id="vein" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9785a" stop-opacity="0"/><stop offset="1" stop-color="#b9785a" stop-opacity=".25"/></linearGradient>\n<filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#5a3420" flood-opacity=".28"/></filter>\n<marker id="har" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#1f5eff"/></marker>\n</defs><g transform="translate(600,0) scale(-1,1)"><g id="handL"><g id="L-middle" class="fg"><path class="sk" d="M468.9,197.4 Q451.8,190.4 434.3,184.7 C420.6,179.1 415.0,183.9 411.2,193.1 C407.4,202.2 408.0,209.6 421.7,215.3 Q438.2,223.6 455.1,230.6 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M430.0,183.6 Q414.0,181.7 397.9,181.1 C384.5,179.4 380.7,185.0 379.6,194.0 C378.5,202.9 380.7,209.2 394.1,210.9 Q410.0,214.3 426.0,216.4 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="428" cy="200" r="16.2" fill="url(#knuckle)"/><path d="M435.4,191.6 Q428.6,200.3 427.4,211.2" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M411.6,188.3 Q407.4,197.4 409.2,207.3" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/></g><g id="L-ring" class="fg"><path class="sk" d="M472.7,245.1 Q454.7,240.2 436.3,236.6 C422.4,232.7 417.6,238.0 415.0,247.3 C412.5,256.5 413.8,263.6 427.7,267.4 Q445.3,273.8 463.3,278.9 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M432.9,236.0 Q415.9,235.2 398.9,235.5 C385.8,234.8 382.6,240.4 382.1,249.1 C381.6,257.7 384.1,263.7 397.1,264.5 Q414.1,266.8 431.1,268.0 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="432" cy="252" r="15.7" fill="url(#knuckle)"/><path d="M438.3,243.1 Q432.7,252.2 432.9,262.9" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M413.8,241.6 Q410.3,250.7 412.8,260.2" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/></g><g id="L-pinky" class="fg"><path class="sk" d="M464.7,291.7 Q448.6,288.9 432.4,287.2 C420.9,285.1 417.4,289.7 415.9,297.4 C414.5,305.0 416.1,310.6 427.6,312.8 Q443.4,317.1 459.3,320.3 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M430.0,287.0 Q416.0,287.0 402.0,288.0 C391.2,288.0 388.8,292.8 388.8,300.0 C388.8,307.2 391.2,312.0 402.0,312.0 Q416.0,313.0 430.0,313.0 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="430" cy="300" r="12.7" fill="url(#knuckle)"/><path d="M434.7,292.4 Q430.3,300.0 431.7,308.8" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M414.6,292.3 Q411.6,300.0 414.6,307.7" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/></g><g id="L-palm" class="fg"><path class="sk" d="M455,520 C450,470 445,430 432,392 C420,360 408,330 404,300 L404,206 C412,180 432,166 458,170 C486,174 500,200 506,236 C514,290 528,350 556,420 C566,450 574,490 578,520 Z" fill="url(#palm)" stroke="#a8694b" stroke-width="1.8" filter="url(#soft)"/><path d="M470,505 C462,440 452,400 440,370" stroke="url(#vein)" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M520,330 C515,300 508,270 500,240" stroke="#fff" stroke-opacity=".1" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M430,372 C440,360 452,352 466,350" stroke="#9a5f43" stroke-opacity=".3" stroke-width="1.6" fill="none"/></g></g></g><g id="handR"><g id="R-middle" class="fg"><path class="sk" d="M468.9,197.4 Q451.8,190.4 434.3,184.7 C420.6,179.1 415.0,183.9 411.2,193.1 C407.4,202.2 408.0,209.6 421.7,215.3 Q438.2,223.6 455.1,230.6 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M430.0,183.6 Q414.0,181.7 397.9,181.1 C384.5,179.4 380.7,185.0 379.6,194.0 C378.5,202.9 380.7,209.2 394.1,210.9 Q410.0,214.3 426.0,216.4 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="428" cy="200" r="16.2" fill="url(#knuckle)"/><path d="M435.4,191.6 Q428.6,200.3 427.4,211.2" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M411.6,188.3 Q407.4,197.4 409.2,207.3" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/></g><g id="R-ring" class="fg"><path class="sk" d="M472.7,245.1 Q454.7,240.2 436.3,236.6 C422.4,232.7 417.6,238.0 415.0,247.3 C412.5,256.5 413.8,263.6 427.7,267.4 Q445.3,273.8 463.3,278.9 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M432.9,236.0 Q415.9,235.2 398.9,235.5 C385.8,234.8 382.6,240.4 382.1,249.1 C381.6,257.7 384.1,263.7 397.1,264.5 Q414.1,266.8 431.1,268.0 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="432" cy="252" r="15.7" fill="url(#knuckle)"/><path d="M438.3,243.1 Q432.7,252.2 432.9,262.9" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M413.8,241.6 Q410.3,250.7 412.8,260.2" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/></g><g id="R-pinky" class="fg"><path class="sk" d="M464.7,291.7 Q448.6,288.9 432.4,287.2 C420.9,285.1 417.4,289.7 415.9,297.4 C414.5,305.0 416.1,310.6 427.6,312.8 Q443.4,317.1 459.3,320.3 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M430.0,287.0 Q416.0,287.0 402.0,288.0 C391.2,288.0 388.8,292.8 388.8,300.0 C388.8,307.2 391.2,312.0 402.0,312.0 Q416.0,313.0 430.0,313.0 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="430" cy="300" r="12.7" fill="url(#knuckle)"/><path d="M434.7,292.4 Q430.3,300.0 431.7,308.8" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M414.6,292.3 Q411.6,300.0 414.6,307.7" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/></g><g id="R-palm" class="fg"><path class="sk" d="M455,520 C450,470 445,430 432,392 C420,360 408,330 404,300 L404,206 C412,180 432,166 458,170 C486,174 500,200 506,236 C514,290 528,350 556,420 C566,450 574,490 578,520 Z" fill="url(#palm)" stroke="#a8694b" stroke-width="1.8" filter="url(#soft)"/><path d="M470,505 C462,440 452,400 440,370" stroke="url(#vein)" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M520,330 C515,300 508,270 500,240" stroke="#fff" stroke-opacity=".1" stroke-width="14" fill="none" stroke-linecap="round"/><path d="M430,372 C440,360 452,352 466,350" stroke="#9a5f43" stroke-opacity=".3" stroke-width="1.6" fill="none"/></g></g><g id="cubefront"><ellipse cx="300" cy="368" rx="140" ry="16" fill="url(#ao)"/><polygon points="210,170 390,170 411,132 231,132" fill="#111"/><polygon points="233.9,133.5 287.9,133.5 280.9,143.2 226.9,143.2" fill="#FFD500" stroke="#111" stroke-width="2"/><polygon points="226.9,146.2 280.9,146.2 273.9,155.9 219.9,155.9" fill="#FFD500" stroke="#111" stroke-width="2"/><polygon points="219.9,158.9 273.9,158.9 266.9,168.6 212.9,168.6" fill="#FFD500" stroke="#111" stroke-width="2"/><polygon points="293.9,133.5 347.9,133.5 340.9,143.2 286.9,143.2" fill="#FFD500" stroke="#111" stroke-width="2"/><polygon points="286.9,146.2 340.9,146.2 333.9,155.9 279.9,155.9" fill="#FFD500" stroke="#111" stroke-width="2"/><polygon points="279.9,158.9 333.9,158.9 326.9,168.6 272.9,168.6" fill="#FFD500" stroke="#111" stroke-width="2"/><polygon points="353.9,133.5 407.9,133.5 400.9,143.2 346.9,143.2" fill="#FFD500" stroke="#111" stroke-width="2"/><polygon points="346.9,146.2 400.9,146.2 393.9,155.9 339.9,155.9" fill="#FFD500" stroke="#111" stroke-width="2"/><polygon points="339.9,158.9 393.9,158.9 386.9,168.6 332.9,168.6" fill="#FFD500" stroke="#111" stroke-width="2"/><rect x="207" y="167" width="186" height="186" rx="12" fill="#111"/><rect x="213" y="173" width="54" height="54" rx="8" fill="#00A651"/><rect x="217" y="176" width="46" height="10" rx="5" fill="#fff" fill-opacity=".14"/><rect x="273" y="173" width="54" height="54" rx="8" fill="#00A651"/><rect x="277" y="176" width="46" height="10" rx="5" fill="#fff" fill-opacity=".14"/><rect x="333" y="173" width="54" height="54" rx="8" fill="#00A651"/><rect x="337" y="176" width="46" height="10" rx="5" fill="#fff" fill-opacity=".14"/><rect x="213" y="233" width="54" height="54" rx="8" fill="#00A651"/><rect x="217" y="236" width="46" height="10" rx="5" fill="#fff" fill-opacity=".14"/><rect x="273" y="233" width="54" height="54" rx="8" fill="#00A651"/><rect x="277" y="236" width="46" height="10" rx="5" fill="#fff" fill-opacity=".14"/><rect x="333" y="233" width="54" height="54" rx="8" fill="#00A651"/><rect x="337" y="236" width="46" height="10" rx="5" fill="#fff" fill-opacity=".14"/><rect x="213" y="293" width="54" height="54" rx="8" fill="#00A651"/><rect x="217" y="296" width="46" height="10" rx="5" fill="#fff" fill-opacity=".14"/><rect x="273" y="293" width="54" height="54" rx="8" fill="#00A651"/><rect x="277" y="296" width="46" height="10" rx="5" fill="#fff" fill-opacity=".14"/><rect x="333" y="293" width="54" height="54" rx="8" fill="#00A651"/><rect x="337" y="296" width="46" height="10" rx="5" fill="#fff" fill-opacity=".14"/></g><g transform="translate(600,0) scale(-1,1)"><g id="frontL"><g id="L-index" class="fg"><path class="sk" d="M469.2,171.1 Q463.4,150.2 450.9,132.1 C445.5,118.7 438.4,118.1 429.5,121.7 C420.6,125.2 415.8,130.6 421.1,143.9 Q430.1,163.5 434.8,184.9 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M446.8,126.2 Q437.0,114.8 423.8,107.3 C414.1,98.5 408.1,100.8 402.2,107.3 C396.3,113.7 394.6,120.0 404.2,128.7 Q415.7,138.3 425.2,149.8 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M415.0,103.5 Q401.1,101.7 386.9,103.0 C375.3,102.2 372.3,107.2 371.7,115.0 C371.2,122.8 373.4,128.1 385.1,129.0 Q399.1,130.3 413.0,132.5 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="436" cy="138" r="15.7" fill="url(#knuckle)"/><circle cx="414" cy="118" r="14.2" fill="url(#knuckle)"/><path d="M447.1,138.2 Q436.5,139.2 428.1,145.8" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M422.4,113.1 Q414.0,118.0 410.0,126.9" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M399.2,108.6 Q395.6,116.7 398.0,125.2" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><g transform="translate(387.3,116.1) rotate(-175.9)"><path d="M-11.96,-8.58 Q14.950000000000001,-9.866999999999999 12.558000000000002,0 Q14.950000000000001,9.866999999999999 -11.96,8.58 Q-14.950000000000001,0 -11.96,-8.58Z" fill="url(#nail)" stroke="#c48d7c" stroke-width="1"/><path d="M-5.98,-3.861 Q3.588,-6.4350000000000005 8.97,-3.0029999999999997" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-12.199200000000001,-8.151 Q-15.548000000000002,0 -12.199200000000001,8.151" stroke="#e2a998" stroke-width="1.4" fill="none"/></g></g><g id="L-thumb" class="fg"><path class="sk" d="M481.8,402.7 Q454.1,374.5 429.8,343.8 C418.8,329.5 410.0,331.3 400.5,338.6 C391.0,346.0 387.2,354.0 398.2,368.2 Q417.1,403.2 442.2,433.3 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path d="M402,318 C398,352 404,392 418,432 C426,456 440,486 448,520 L560,520 C540,470 520,430 500,400 C482,372 460,352 440,342 Z" fill="url(#palm)" stroke="#a8694b" stroke-width="1.6"/><path class="sk" d="M429.9,343.8 Q407.7,319.5 387.5,293.6 C378.1,281.5 370.7,283.0 362.6,289.2 C354.5,295.4 351.2,302.2 360.5,314.4 Q377.2,343.0 398.1,368.2 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M387.0,293.0 Q375.1,280.7 363.8,268.0 C354.8,257.3 348.1,259.0 341.0,265.0 C333.9,271.0 331.2,277.4 340.2,288.0 Q349.3,302.6 361.0,315.0 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="414" cy="356" r="19.6" fill="url(#knuckle)"/><circle cx="374" cy="304" r="16.7" fill="url(#knuckle)"/><path d="M428.9,354.4 Q417.0,359.8 408.7,370.0" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M386.6,302.6 Q376.2,306.8 369.4,315.8" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M369.5,283.3 Q360.0,287.4 354.3,296.1" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><g transform="translate(353.0,279.2) rotate(-130.2)"><path d="M-14.26,-10.23 Q17.825,-11.7645 14.973,0 Q17.825,11.7645 -14.26,10.23 Q-17.825,0 -14.26,-10.23Z" fill="url(#nail)" stroke="#c48d7c" stroke-width="1"/><path d="M-7.13,-4.6035 Q4.278,-7.6725 10.695,-3.5805" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-14.5452,-9.7185 Q-18.538,0 -14.5452,9.7185" stroke="#e2a998" stroke-width="1.4" fill="none"/></g></g></g></g><g id="frontR"><g id="R-index" class="fg"><path class="sk" d="M469.2,171.1 Q463.4,150.2 450.9,132.1 C445.5,118.7 438.4,118.1 429.5,121.7 C420.6,125.2 415.8,130.6 421.1,143.9 Q430.1,163.5 434.8,184.9 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M446.8,126.2 Q437.0,114.8 423.8,107.3 C414.1,98.5 408.1,100.8 402.2,107.3 C396.3,113.7 394.6,120.0 404.2,128.7 Q415.7,138.3 425.2,149.8 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M415.0,103.5 Q401.1,101.7 386.9,103.0 C375.3,102.2 372.3,107.2 371.7,115.0 C371.2,122.8 373.4,128.1 385.1,129.0 Q399.1,130.3 413.0,132.5 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="436" cy="138" r="15.7" fill="url(#knuckle)"/><circle cx="414" cy="118" r="14.2" fill="url(#knuckle)"/><path d="M447.1,138.2 Q436.5,139.2 428.1,145.8" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M422.4,113.1 Q414.0,118.0 410.0,126.9" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M399.2,108.6 Q395.6,116.7 398.0,125.2" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><g transform="translate(387.3,116.1) rotate(-175.9)"><path d="M-11.96,-8.58 Q14.950000000000001,-9.866999999999999 12.558000000000002,0 Q14.950000000000001,9.866999999999999 -11.96,8.58 Q-14.950000000000001,0 -11.96,-8.58Z" fill="url(#nail)" stroke="#c48d7c" stroke-width="1"/><path d="M-5.98,-3.861 Q3.588,-6.4350000000000005 8.97,-3.0029999999999997" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-12.199200000000001,-8.151 Q-15.548000000000002,0 -12.199200000000001,8.151" stroke="#e2a998" stroke-width="1.4" fill="none"/></g></g><g id="R-thumb" class="fg"><path class="sk" d="M481.8,402.7 Q454.1,374.5 429.8,343.8 C418.8,329.5 410.0,331.3 400.5,338.6 C391.0,346.0 387.2,354.0 398.2,368.2 Q417.1,403.2 442.2,433.3 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path d="M402,318 C398,352 404,392 418,432 C426,456 440,486 448,520 L560,520 C540,470 520,430 500,400 C482,372 460,352 440,342 Z" fill="url(#palm)" stroke="#a8694b" stroke-width="1.6"/><path class="sk" d="M429.9,343.8 Q407.7,319.5 387.5,293.6 C378.1,281.5 370.7,283.0 362.6,289.2 C354.5,295.4 351.2,302.2 360.5,314.4 Q377.2,343.0 398.1,368.2 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><path class="sk" d="M387.0,293.0 Q375.1,280.7 363.8,268.0 C354.8,257.3 348.1,259.0 341.0,265.0 C333.9,271.0 331.2,277.4 340.2,288.0 Q349.3,302.6 361.0,315.0 Z" fill="url(#skin)" stroke="#a8694b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="414" cy="356" r="19.6" fill="url(#knuckle)"/><circle cx="374" cy="304" r="16.7" fill="url(#knuckle)"/><path d="M428.9,354.4 Q417.0,359.8 408.7,370.0" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M386.6,302.6 Q376.2,306.8 369.4,315.8" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><path d="M369.5,283.3 Q360.0,287.4 354.3,296.1" fill="none" stroke="#9a5f43" stroke-opacity=".35" stroke-width="1.3" stroke-linecap="round"/><g transform="translate(353.0,279.2) rotate(-130.2)"><path d="M-14.26,-10.23 Q17.825,-11.7645 14.973,0 Q17.825,11.7645 -14.26,10.23 Q-17.825,0 -14.26,-10.23Z" fill="url(#nail)" stroke="#c48d7c" stroke-width="1"/><path d="M-7.13,-4.6035 Q4.278,-7.6725 10.695,-3.5805" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-14.5452,-9.7185 Q-18.538,0 -14.5452,9.7185" stroke="#e2a998" stroke-width="1.4" fill="none"/></g></g></g><path id="harrow" d="" stroke="#1f5eff" stroke-width="6" fill="none" stroke-linecap="round" marker-end="url(#har)" opacity="0"/><text id="hlabel" x="300" y="92" text-anchor="middle" font-size="20" font-weight="700" fill="#1d1f24" font-family="system-ui,sans-serif">Home grip</text></svg>';}
+const DIRV={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const TIP={'R-index':[386,116],'R-thumb':[350,276],'R-middle':[400,196],'R-ring':[402,250]};
+const tipOf=(h,f)=>{const p=TIP['R-'+f]||[400,220];return h==='L'?[600-p[0],p[1]]:p;};
+const GLOW='drop-shadow(0 0 5px rgba(31,94,255,.95)) drop-shadow(0 0 12px rgba(31,94,255,.55))';
+function showFinger(tok,active){const svg=$('hsvg');if(!svg)return;
+  svg.querySelectorAll('.fg').forEach(g=>{g.style.filter='';g.style.transform='';});
+  ['handR','frontR','handL','frontL'].forEach(id=>{const g=$(id);if(g){g.style.transform='';g.style.filter='';}});
+  const ar=$('harrow');if(!active){ar.setAttribute('opacity',0);$('hlabel').textContent='Home grip';return;}
+  const F=fingerOf(tok);const nm={index:'ngón trỏ',middle:'ngón giữa',ring:'ngón áp út',thumb:'ngón cái'};
+  $('hlabel').textContent=tok+' · '+(F.f==='wrist'?(F.h==='both'?'hai tay':'cổ tay '+(F.h==='R'?'phải':'trái')):nm[F.f]+' '+(F.h==='R'?'phải':'trái'));
+  const hands=F.h==='both'?['L','R']:[F.h];const[dx,dy]=DIRV[F.dir]||[0,0];
+  if(F.f==='wrist'){hands.forEach(h=>{const ang=(dy<0?-9:dy>0?9:0)+(h==='R'?dx*5:-dx*5);
+      ['hand'+h,'front'+h].forEach(id=>{const g=$(id);g.style.transformOrigin='510px 520px';g.style.transition='transform .24s cubic-bezier(.45,0,.25,1.3)';g.style.transform=`rotate(${ang}deg)`;});
+      $('front'+h).style.filter=GLOW;});
+    const x0=F.h==='L'?228:F.h==='R'?372:300;ar.setAttribute('d',`M${x0} ${dy<0?330:dy>0?196:262} l${dx*70} ${dy*130}`);}
+  else{const g=$(F.h+'-'+F.f);if(g){g.style.filter=GLOW;g.style.transition='transform .16s cubic-bezier(.45,0,.25,1.4)';g.style.transform=`translate(${dx*(F.h==='L'?-1:1)*8}px,${dy*8}px)`;}
+    if(F.both){const g2=$(F.h+'-'+F.both);if(g2)g2.style.filter=GLOW;}
+    const[cx,cy]=tipOf(F.h,F.f);const oy=F.f==='index'?-22:0;ar.setAttribute('d',`M${cx-dx*10} ${cy+oy-dy*10} l${dx*70} ${dy*70}`);}
+  ar.setAttribute('opacity',1);}
+// static notation images: iso view with moving layer highlighted + arrow
+function moveImg(tok,size=72){const t=tokens(tok)[0];const[ax,ly,q0]=BASE[t.b];let turns=((q0*t.n)%4+4)%4;const sign=turns===3?-1:1;
+  const S=size/6.3,cx=size/2,cy=size/2;const P=([x,y,z])=>[cx+(x-z)*0.866*S,cy+(-y+(x+z)*0.5)*S];
+  let h=`<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">`;
+  const col={U:'#FFD500',F:'#00A651',R:'#FF6A00'};
+  for(const f of['U','F','R']){const n=NORM[f];const a0=n.findIndex(v=>v!==0);const tt=[0,1,2].filter(i=>i!==a0);
+    faceCoords(f).forEach(p=>{const inL=ly.includes(p[ax]);const c=p.map((v,i)=>v+n[i]*0.5);const cr=(a,b)=>{const qq=[...c];qq[tt[0]]+=a*0.46;qq[tt[1]]+=b*0.46;return P(qq);};
+      h+=`<polygon points="${[cr(-1,-1),cr(1,-1),cr(1,1),cr(-1,1)].map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ')}" fill="${inL?col[f]:'#e4e1da'}" stroke="#222" stroke-width="0.8"/>`;});}
+  // arrow on a visible face perpendicular to axis
+  const face=ax===0?'F':ax===1?'F':'U';const n=NORM[face];const w=[0,0,0];w[ax]=sign;
+  const lays=ly.length===3?[0]:ly;
+  for(const L of lays){const pts=faceCoords(face).filter(p=>p[ax]===L).map(p=>p.map((v,i)=>v+n[i]*0.52));
+    const vel=p=>[w[1]*p[2]-w[2]*p[1],w[2]*p[0]-w[0]*p[2],w[0]*p[1]-w[1]*p[0]];const v=vel(pts[1]);
+    pts.sort((a,b)=>(a[0]*v[0]+a[1]*v[1]+a[2]*v[2])-(b[0]*v[0]+b[1]*v[1]+b[2]*v[2]));
+    const a=P(pts[0]),b=P(pts[2]);const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),ux=dx/len,uy=dy/len;const bx=b[0]+ux*S*0.4,by=b[1]+uy*S*0.4,ax2=a[0]-ux*S*0.3,ay2=a[1]-uy*S*0.3;
+    h+=`<line x1="${ax2}" y1="${ay2}" x2="${bx-ux*4}" y2="${by-uy*4}" stroke="#111" stroke-width="2.6" stroke-linecap="round"/><polygon points="${bx},${by} ${bx-ux*7-uy*4.5},${by-uy*7+ux*4.5} ${bx-ux*7+uy*4.5},${by-uy*7-ux*4.5}" fill="#111"/>`;}
+  if(turns===2)h+=`<text x="${size-4}" y="${size-4}" text-anchor="end" font-size="13" font-weight="800" fill="#1f5eff">×2</text>`;
+  return h+'</svg>';}
+const NOTE_MOVES=[["R","R'","R2","L","L'","U","U'","U2","D","D'","F","F'","B","B'"],["M","M'","M2","E","S","r","r'","l","x","y","z"]];
+const TRIGGERS=[["Sexy move","R U R' U'","Cổ tay phải lên → trỏ phải gảy U → cổ tay xuống → trỏ trái gảy U'. Luyện 6 lần liên tiếp về lại trạng thái đầu."],["Sledgehammer","R' F R F'","R' cổ tay, F bằng ngón cái phải, R cổ tay, F' ngón cái phải đẩy lên."],["Sune","R U R' U R U2 R'","Giữ tay phải ở home grip, toàn bộ U bằng ngón trỏ phải; U2 = trỏ + giữa."],["U perm (M)","M2 U M U2 M' U M2","M2 bằng áp út + giữa phải; U bằng trỏ phải / trái."]];
+function renderNotation(){
+  return `<div class="box"><div class="stage"><div class="scene"><div class="cube3" id="cube3"></div></div><div class="hands">${handsSVG()}</div></div>
+   <div class="row"><input class="algin" id="algin" placeholder="Nhập công thức, vd: R U R' U'" value="R U R' U'"><button class="btn primary" id="aplay">▶ Chạy</button><button class="btn" id="areset">⟲ Khối mới</button>
+   <label class="sub" style="display:flex;gap:6px;align-items:center">Tốc độ <input type="range" id="aspeed" min="0.4" max="2" step="0.1" value="0.8"></label></div>
+   <p class="note" id="ftxt" style="margin:8px 0 0">Home grip: hai ngón cái ở mặt trước, ngón trỏ trên mép mặt trên phía sau, ngón giữa/áp út đỡ phía sau và dưới.</p></div>
+  <h2 style="margin-top:18px">Ký hiệu cơ bản</h2><p class="note">Bấm vào một ký hiệu để xem cube quay và ngón tay thực hiện. Màu sáng = lớp đang quay.</p>
+  <div class="mv">${NOTE_MOVES[0].map(mvCard).join('')}</div>
+  <h2 style="margin-top:18px">Tầng giữa, 2 lớp và xoay khối</h2><div class="mv">${NOTE_MOVES[1].map(mvCard).join('')}</div>
+  <h2 style="margin-top:18px">Luyện finger trick</h2><div class="cols">${TRIGGERS.map(([n,a,d])=>`<div class="box"><b>${n}</b><div class="alg" style="margin:4px 0">${a}</div><div class="sub" style="color:#3b3e45">${d}</div><div class="row"><button class="btn" data-anim="${a}">▶ Xem</button></div></div>`).join('')}</div>
+  <div class="box" style="margin-top:12px"><b>Nguyên tắc</b><ul class="sub" style="color:#3b3e45;margin:6px 0 0;padding-left:18px"><li>Luôn quay về home grip sau mỗi trigger; hạn chế chỉnh tay (regrip).</li><li>U do ngón trỏ, R/L do cổ tay — đừng dùng cả bàn tay để quay mặt.</li><li>Cầm lỏng tay; tốc độ đến từ nhịp đều, không phải lực mạnh.</li></ul></div>`;}
+function mvCard(m){const F=fingerOf(m);return `<button class="mvc" data-anim="${m}">${moveImg(m)}<div><b>${m}</b><div class="sub">${F.txt}</div></div></button>`;}
+function bindNotation(){
+  const cube=new Cube3D($('cube3'));NOT.cube=cube;cube.speed=0.8;
+  cube.onMove=(t,on)=>{showFinger(t.t,on);if(on){const F=fingerOf(t.t);$('ftxt').textContent=t.t+': '+F.txt;}};
+  $('aplay').onclick=()=>cube.apply($('algin').value);
+  $('areset').onclick=()=>{cube.reset();};
+  $('aspeed').oninput=e=>{cube.speed=+e.target.value;};
+  if(NOT.pending){cube.apply(NOT.pending.setup,true);$('algin').value=NOT.pending.alg;setTimeout(()=>cube.apply(NOT.pending.alg),400);setTimeout(()=>{NOT.pending=null;},500);}
+}
+
+/* ================= render ================= */
+function render(keep){const y=window.scrollY;renderCrumbs();renderMeta();const m=$('main');
+  if(view!=='timer')document.body.classList.remove('timer-mode');
+  if(view==='home')m.innerHTML=renderHome();
+  else if(view==='solve')m.innerHTML=renderSolve();
+  else if(view==='cfop')m.innerHTML=renderCFOP();
+  else if(view==='roux')m.innerHTML=renderRoux();
+  else if(view==='tricks')m.innerHTML=renderTricks();
+  else if(view==='streak')m.innerHTML=renderStreak();
+  else if(view==='timer')m.innerHTML=renderTimer();
+  else if(view==='practice')m.innerHTML=renderPractice();
+  else if(view==='notation')m.innerHTML=renderNotation();
+  else{m.innerHTML=renderList(view);bindList();}
+  m.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copy(b.dataset.copy));
+  m.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>openPlayer(b.dataset.play));
+  m.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+  if(view==='timer')bindTimer();if(view==='practice')bindPractice();if(view==='notation')bindNotation();
+  if(view==='streak'){bindBackup();drawChart();if(RO)RO.disconnect();RO=new ResizeObserver(drawChart);RO.observe($('fig'));}
+  m.querySelectorAll('[data-anim]').forEach(b=>b.onclick=()=>{if(view!=='notation'){NOT.pending={setup:'',alg:b.dataset.anim};go('notation');return;}NOT.cube.apply(b.dataset.anim);$('algin').value=b.dataset.anim;window.scrollTo({top:0,behavior:'smooth'});});
+  if(keep)window.scrollTo(0,y);}
+document.addEventListener('keydown',e=>{
+  if($('modal').classList.contains('on')){if(PL){if(e.key==='ArrowRight'){stopPlay();PL.i=Math.min(PL.toks.length,PL.i+1);drawPlayer();}if(e.key==='ArrowLeft'){stopPlay();PL.i=Math.max(0,PL.i-1);drawPlayer();}}if(e.key==='Escape')closeModal();return;}
+  if(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(view==='timer'){
+    if(TM.state==='running'){e.preventDefault();finish();return;}
+    if(e.key==='Escape'){if(TM.state==='insp')cancelRun();return;}
+    if(e.code==='Space'){e.preventDefault();if(!e.repeat)press();}}
+  if(view==='practice'){if(PR.run){e.preventDefault();pStop();return;}if(e.code==='Space'&&!e.repeat){e.preventDefault();PR.ready=true;const c=$('pclock');if(c)c.className='pclock ready';}}
+});
+document.addEventListener('keyup',e=>{if(e.code!=='Space')return;
+  if(view==='timer'){e.preventDefault();release();}
+  if(view==='practice'&&PR.ready&&!PR.run){e.preventDefault();pStart();}});
+initScrambler();
+render();
+connect();
+}
+</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
+</body>
+</html>
