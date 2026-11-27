@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cube Trainer">
+<script src="firebase-config.js"></script>
 <style>
 /* VOICE: practical cube-training tool, calm and exact
    IDEA: a cuber's desk — case cards, a stackmat-style timer, a cube in hand
@@ -368,30 +369,76 @@ function saveDay(k){store.set('cfop-days',DAYS);const d=DAYS[k]||{solves:[],dril
 function saveStatus(){store.set('cfop-status',STATUS);writeDoc('status',{map:STATUS});}
 function saveSess(){store.set('cfop-sessions',SESS);writeDoc('sessions',SESS);}
 const mergeSolves=(a,b)=>{const m=new Map();[...a,...b].forEach(s=>m.set(s.at,s));return[...m.values()].sort((x,y)=>x.at-y.at);};
+let UNSUB=null;
+function subscribe(db,uid){
+  if(UNSUB){try{UNSUB();}catch(e){}UNSUB=null;}
+  DB=db;UID=uid;firstSync=true;SYNC='wait';renderMeta();
+  const t=setTimeout(()=>{if(SYNC!=='db'){SYNC='wait';renderMeta();}},10000);
+  UNSUB=DB.collection('data/users/'+UID).onSnapshot(snap=>{
+    if(snap.metadata.fromCache&&firstSync)return;clearTimeout(t);
+    const rem={};let rs=null,rss=null;
+    snap.docs.forEach(d=>{const v=d.data();if(d.id==='status')rs=v.map||{};else if(d.id==='sessions')rss=v;else if(d.id.startsWith('d-')&&v.date)rem[v.date]={solves:v.solves||[],drills:v.drills||0};});
+    if(firstSync){firstSync=false;
+      const keys=new Set([...Object.keys(rem),...Object.keys(DAYS)]);const merged={};
+      keys.forEach(k=>{const a=rem[k]||{solves:[],drills:0},b=DAYS[k]||{solves:[],drills:0};merged[k]={solves:mergeSolves(a.solves,b.solves),drills:Math.max(a.drills||0,b.drills||0)};});
+      const changed=Object.keys(merged).filter(k=>JSON.stringify(merged[k])!==JSON.stringify(rem[k]));
+      DAYS=merged;changed.forEach(saveDay);
+      const st=Object.assign({},STATUS,rs||{});STATUS=st;if(JSON.stringify(st)!==JSON.stringify(rs||{}))saveStatus();else store.set('cfop-status',STATUS);
+      if(rss&&rss.list){const ids=new Set(rss.list.map(s=>s.id));SESS={list:[...rss.list,...SESS.list.filter(s=>!ids.has(s.id))]};}
+      saveSess();
+    }else{DAYS=rem;if(rs)STATUS=rs;if(rss&&rss.list)SESS=rss;store.set('cfop-days',DAYS);store.set('cfop-status',STATUS);store.set('cfop-sessions',SESS);}
+    SYNC='db';if(!busy())render(true);else renderMeta();
+  },()=>{clearTimeout(t);SYNC='local';renderMeta();});
+}
+function unsubscribe(){if(UNSUB){try{UNSUB();}catch(e){}UNSUB=null;}DB=null;UID=null;SYNC='local';renderMeta();}
 async function connect(){
   try{
-    if(!window.claude||!claude.use)return;
-    const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)return;
-    const id=await user.id();if(!id)return;DB=db;UID=id;
-    const t=setTimeout(()=>{if(SYNC!=='db'){SYNC='wait';renderMeta();}},10000);
-    DB.collection('data/users/'+UID).onSnapshot(snap=>{
-      if(snap.metadata.fromCache&&firstSync)return;clearTimeout(t);
-      const rem={};let rs=null,rss=null;
-      snap.docs.forEach(d=>{const v=d.data();if(d.id==='status')rs=v.map||{};else if(d.id==='sessions')rss=v;else if(d.id.startsWith('d-')&&v.date)rem[v.date]={solves:v.solves||[],drills:v.drills||0};});
-      if(firstSync){firstSync=false;
-        const keys=new Set([...Object.keys(rem),...Object.keys(DAYS)]);const merged={};
-        keys.forEach(k=>{const a=rem[k]||{solves:[],drills:0},b=DAYS[k]||{solves:[],drills:0};merged[k]={solves:mergeSolves(a.solves,b.solves),drills:Math.max(a.drills||0,b.drills||0)};});
-        const changed=Object.keys(merged).filter(k=>JSON.stringify(merged[k])!==JSON.stringify(rem[k]));
-        DAYS=merged;changed.forEach(saveDay);
-        const st=Object.assign({},STATUS,rs||{});STATUS=st;if(JSON.stringify(st)!==JSON.stringify(rs||{}))saveStatus();else store.set('cfop-status',STATUS);
-        if(rss&&rss.list){const ids=new Set(rss.list.map(s=>s.id));SESS={list:[...rss.list,...SESS.list.filter(s=>!ids.has(s.id))]};}
-        saveSess();
-      }else{DAYS=rem;if(rs)STATUS=rs;if(rss&&rss.list)SESS=rss;store.set('cfop-days',DAYS);store.set('cfop-status',STATUS);store.set('cfop-sessions',SESS);}
-      SYNC='db';if(!busy())render(true);else renderMeta();
-    },()=>{clearTimeout(t);SYNC='local';renderMeta();});
+    if(window.claude&&claude.use){const db=await claude.use('db'),user=await claude.use('user');if(!db||!user)return;const id=await user.id();if(!id)return;subscribe(db,id);return;}
+    initFirebase();
   }catch(e){}
 }
-
+/* ---------- Firebase (standalone / GitHub Pages version) ---------- */
+const FB={ok:false,user:null,err:''};
+async function initFirebase(){
+  const cfg=window.FIREBASE_CONFIG;if(!cfg||!cfg.apiKey)return;
+  try{
+    const base='https://www.gstatic.com/firebasejs/10.12.2/';
+    const[AM,AU,FS]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
+    const app=AM.initializeApp(cfg);const auth=AU.getAuth(app);
+    let fs;try{fs=FS.initializeFirestore(app,{localCache:FS.persistentLocalCache()});}catch(e){fs=FS.getFirestore(app);}
+    Object.assign(FB,{ok:true,auth,AU,FS,fs});
+    AU.getRedirectResult(auth).catch(e=>{FB.err=authMsg(e);renderMeta();});
+    AU.onAuthStateChanged(auth,u=>{FB.user=u;if(u)subscribe(fsAdapter(),u.uid);else unsubscribe();renderMeta();if($('modal').classList.contains('on')&&$('acctbox'))openAccount();});
+    renderMeta();
+  }catch(e){FB.err='Không tải được Firebase (kiểm tra mạng)';renderMeta();}
+}
+function fsAdapter(){const F=FB.FS,fs=FB.fs;return{collection(p){return{
+  doc:id=>({set:d=>F.setDoc(F.doc(fs,p,id),JSON.parse(JSON.stringify(d)))}),
+  onSnapshot:(next,err)=>F.onSnapshot(F.collection(fs,p),s=>next({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()})),metadata:{fromCache:s.metadata.fromCache}}),err)};}};}
+function authMsg(e){const c=(e&&e.code)||'';return({'auth/invalid-credential':'Sai email hoặc mật khẩu','auth/invalid-email':'Email không hợp lệ','auth/user-not-found':'Chưa có tài khoản với email này','auth/wrong-password':'Sai mật khẩu','auth/email-already-in-use':'Email đã được đăng ký — hãy đăng nhập','auth/weak-password':'Mật khẩu cần ít nhất 6 ký tự','auth/popup-closed-by-user':'Bạn đã đóng cửa sổ đăng nhập','auth/unauthorized-domain':'Tên miền chưa được cho phép trong Firebase (Authentication → Settings → Authorized domains)','auth/network-request-failed':'Lỗi mạng, thử lại','auth/too-many-requests':'Thử quá nhiều lần, đợi một lát'})[c]||('Lỗi: '+(c||(e&&e.message)||''));}
+function openAccount(){const u=FB.user;
+  $('sheet').innerHTML=`<button class="x" id="px">×</button><div id="acctbox">${u?`<h2>Tài khoản</h2><p style="margin:0 0 6px">Đang đăng nhập: <b>${esc(u.email||u.displayName||'')}</b></p>
+    <p class="sub" style="margin:0 0 10px">${SYNC==='db'?'Tiến độ đang được đồng bộ giữa các thiết bị đăng nhập cùng tài khoản.':'Đang kết nối máy chủ…'}</p>
+    <div class="row"><button class="btn" id="aout">Đăng xuất</button></div><p class="sub">Đăng xuất vẫn giữ dữ liệu trên máy này.</p>`
+   :`<h2>Đăng nhập để đồng bộ</h2><p class="sub" style="margin:0 0 10px">Đồng bộ lịch sử giải, chuỗi ngày và trạng thái học giữa điện thoại và máy tính. Dữ liệu hiện có trên máy sẽ được gộp vào tài khoản.</p>
+    <button class="btn primary" id="agoogle" style="width:100%;min-height:44px">Đăng nhập bằng Google</button>
+    <div class="sub" style="text-align:center;margin:10px 0">hoặc dùng email</div>
+    <label class="sub" for="aem">Email</label><input class="algin" id="aem" type="email" autocomplete="email" style="width:100%;font-family:inherit">
+    <label class="sub" for="apw" style="display:block;margin-top:8px">Mật khẩu (≥ 6 ký tự)</label><input class="algin" id="apw" type="password" autocomplete="current-password" style="width:100%;font-family:inherit">
+    <div class="row"><button class="btn primary" id="ain">Đăng nhập</button><button class="btn" id="aup">Tạo tài khoản</button><button class="btn" id="arst">Quên mật khẩu</button></div>`}
+   <p class="sub" id="amsg" style="color:#c0392b;min-height:18px;margin:8px 0 0">${esc(FB.err||'')}</p></div>`;
+  $('modal').classList.add('on');$('px').onclick=closeModal;
+  const A=FB.AU,auth=FB.auth,msg=m=>{FB.err=m;$('amsg').textContent=m;};
+  const run=async f=>{msg('');try{await f();}catch(e){msg(authMsg(e));}};
+  if(u){$('aout').onclick=()=>run(async()=>{await A.signOut(auth);closeModal();toast('Đã đăng xuất');});return;}
+  $('agoogle').onclick=()=>run(async()=>{const p=new A.GoogleAuthProvider();const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+    if(standalone){await A.signInWithRedirect(auth,p);return;}
+    try{await A.signInWithPopup(auth,p);}catch(e){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request'].includes(e.code))await A.signInWithRedirect(auth,p);else throw e;}});
+  const em=()=>$('aem').value.trim(),pw=()=>$('apw').value;
+  $('ain').onclick=()=>run(()=>A.signInWithEmailAndPassword(auth,em(),pw()));
+  $('aup').onclick=()=>run(()=>A.createUserWithEmailAndPassword(auth,em(),pw()));
+  $('arst').onclick=()=>run(async()=>{if(!em())throw{code:'auth/invalid-email'};await A.sendPasswordResetEmail(auth,em());msg('');toast('Đã gửi email đặt lại mật khẩu');});
+}
 /* ================= stats ================= */
 const eff=s=>s.pen==='dnf'?Infinity:s.ms+(s.pen==='+2'?2000:0);
 const fmt=ms=>ms===Infinity?'DNF':ms==null||isNaN(ms)?'–':ms>=60000?Math.floor(ms/60000)+':'+((ms%60000)/1000).toFixed(2).padStart(5,'0'):(ms/1000).toFixed(2);
@@ -420,7 +467,9 @@ function go(v){if(view==='timer')leaveTimer();view=v;filt='all';q='';try{history
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS[v]&&v!==view)go(v);});
 $('home').onclick=()=>go('home');
 const busy=()=>TM.state!=='idle'||PR.run;
-function renderMeta(){const sy={db:'Đồng bộ theo tài khoản',wait:'Đang chờ lưu trữ…',local:'Lưu trên trình duyệt này'}[SYNC];$('meta').textContent=sy;}
+function renderMeta(){const sy={db:'Đã đồng bộ',wait:'Đang đồng bộ…',local:'Lưu trên máy này'}[SYNC];const m=$('meta');
+  if(FB.ok){m.innerHTML=`<span>${sy}</span> <button class="btn" id="acct" style="margin-left:6px">${FB.user?esc((FB.user.email||FB.user.displayName||'Tài khoản').split('@')[0]):'Đăng nhập'}</button>`;$('acct').onclick=openAccount;}
+  else m.textContent=FB.err?FB.err:sy;}
 function renderCrumbs(){const path=[];let v=view;while(v){path.unshift(v);v=VIEWS[v][1];}
   $('crumbs').innerHTML=view==='home'?'':path.map((p,i)=>i===path.length-1?`<b>${VIEWS[p][0]}</b>`:`<button data-go="${p}">${VIEWS[p][0]}</button><span>›</span>`).join('');
   $('crumbs').querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));}
@@ -522,7 +571,7 @@ function renderStreak(){const today=dayKey(),cur=streak(),lg=longest(),total=Obj
    <div class="row"><button class="btn primary" id="bexp">Xuất file sao lưu</button><button class="btn" id="bcopy">Copy dữ liệu</button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">Nhập file…<input type="file" id="bimp" accept=".json,application/json" style="display:none"></label></div></div>`;}
 function backupData(){return JSON.stringify({app:'cube-trainer',v:1,days:DAYS,status:STATUS,sessions:SESS});}
 function bindBackup(){const e=$('bexp');if(!e)return;
-  e.onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backupData()],{type:'application/json'}));a.download='cube-trainer-'+dayKey()+'.json';document.body.appendChild(a);a.click();a.remove();}catch(err){copy(backupData());}};
+  e.onclick=async()=>{const fn='cube-trainer-'+dayKey()+'.json';if(window.claude&&claude.use){try{const dl=await claude.use('downloads');if(dl){await dl.save({filename:fn,data:backupData()});return;}}catch(err){toast('Không lưu được file — dùng Copy dữ liệu');return;}}try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([backupData()],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();a.remove();}catch(err){copy(backupData());}};
   $('bcopy').onclick=()=>copy(backupData());
   $('bimp').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=='cube-trainer')throw 0;
     const keys=new Set([...Object.keys(d.days||{}),...Object.keys(DAYS)]);keys.forEach(k=>{const a=(d.days||{})[k]||{solves:[],drills:0},b=DAYS[k]||{solves:[],drills:0};DAYS[k]={solves:mergeSolves(a.solves||[],b.solves||[]),drills:Math.max(a.drills||0,b.drills||0)};saveDay(k);});
